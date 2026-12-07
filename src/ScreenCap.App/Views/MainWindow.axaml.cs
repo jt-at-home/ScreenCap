@@ -706,6 +706,32 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ClearCaptureButton_Click(object? sender, RoutedEventArgs e) =>
+        ClearCurrentCapture();
+
+    private void ClearCurrentCapture()
+    {
+        if (_frame is null)
+        {
+            return;
+        }
+
+        _frame = null;
+        _currentPath = null;
+        PathText.Text = string.Empty;
+        HideAnnotationText();
+        AnnotationEditor.SetImage(null);
+
+        _bitmap?.Dispose();
+        _bitmap = null;
+
+        AnnotationToolbar.IsVisible = false;
+        PreviewPlaceholder.IsVisible = true;
+        SetPreviewActions(false);
+        HideError();
+        SetStatus("Cleared the current capture. Capture the screen, a region, or the active window.");
+    }
+
     private void SaveToDefault()
     {
         if (_bitmap is null || _frame is null)
@@ -966,6 +992,7 @@ public partial class MainWindow : Window
         SaveButton.IsEnabled = enabled;
         SaveAsButton.IsEnabled = enabled;
         CopyButton.IsEnabled = enabled;
+        ClearCaptureButton.IsEnabled = enabled;
         AnnotationToolbar.IsEnabled = enabled;
     }
 

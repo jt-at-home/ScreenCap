@@ -75,6 +75,15 @@
           <ComboBoxItem Content="10 seconds" />
         </ComboBox>
 
+        <Button Grid.Column="5"
+                Name="ClearCaptureButton"
+                Content="Clear capture"
+                IsEnabled="False"
+                HorizontalAlignment="Left"
+                Margin="6,0,0,0"
+                ToolTip.Tip="Clear the current capture"
+                Click="ClearCaptureButton_Click" />
+
         <TextBlock Grid.Column="6"
                    Name="HotkeyStatusText"
                    Text="Hotkey: not registered"

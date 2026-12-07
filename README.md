@@ -13,6 +13,7 @@ XImage is converted to BGRA in managed code.
 - Capture the active window area
 - Optional 3/5/10-second countdown
 - Preview, PNG **Save**, **Save As**, and image **Copy** to the X11 clipboard
+- **Clear capture** button beside the delay dropdown to discard the current image
 - Annotation editor: boxes, ellipses/circles, lines, arrows, and text
 - Five annotation colors: red, blue, green, white, black
 - Annotation size selector (1–5) for line thickness and text size
@@ -83,6 +84,8 @@ Run the published executable with the X11 display available:
   square/circle. Text opens an inline editor: `Enter` commits, `Esc` cancels, and
   clicking elsewhere commits non-empty text. **Undo** removes the last annotation;
   **Clear** removes all. `Ctrl+Z` also undoes the last annotation.
+- **Clear capture** — discards the current preview and its annotations without
+  touching files already saved or the clipboard.
 - **Save** writes a PNG to the configured folder using a timestamped filename.
   **Save as…** chooses another path. **Copy** places the image on the clipboard.
   Annotations are flattened into the PNG/clipboard bitmap at full capture resolution.
