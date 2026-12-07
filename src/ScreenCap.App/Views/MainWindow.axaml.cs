@@ -293,8 +293,21 @@ public partial class MainWindow : Window
                     return;
                 }
 
+                // The selector closes as soon as the region is chosen. Let the
+                // user interact with the live desktop (context menus included)
+                // for the rest of the countdown.
                 await Task.Delay(150);
-                frame = await Task.Run(() => _engine.CaptureRegion(selected.Value));
+                if (selected.RemainingSeconds > 0)
+                {
+                    if (!await RunCountdownAsync(selected.RemainingSeconds, activateForKeyboard: false))
+                    {
+                        return;
+                    }
+
+                    await Task.Delay(150);
+                }
+
+                frame = await Task.Run(() => _engine.CaptureRegion(selected.Bounds));
             }
             else
             {
@@ -314,7 +327,7 @@ public partial class MainWindow : Window
                         return;
                     }
 
-                    frame = full.Crop(selected.Value);
+                    frame = full.Crop(selected.Bounds);
                 }
                 else
                 {
@@ -349,7 +362,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task<ScreenRect?> SelectRegionAsync(CaptureFrame frame, int countdownSeconds = 0)
+    private async Task<RegionSelection?> SelectRegionAsync(CaptureFrame frame, int countdownSeconds = 0)
     {
         var overlay = new RegionOverlayWindow(
             frame,

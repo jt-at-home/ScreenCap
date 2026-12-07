@@ -8,21 +8,22 @@ using ScreenCap.Core;
 
 namespace ScreenCap.App.Views;
 
+public sealed record RegionSelection(ScreenRect Bounds, int RemainingSeconds);
+
 public partial class RegionOverlayWindow : Window
 {
     private readonly CaptureFrame _frame;
     private readonly Bitmap _bitmap;
-    private readonly TaskCompletionSource<ScreenRect?> _completion =
+    private readonly TaskCompletionSource<RegionSelection?> _completion =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly int _delaySeconds;
 
     private DispatcherTimer? _countdownTimer;
     private int _remainingSeconds;
-    private bool _countdownExpired;
     private Point _start;
     private bool _dragging;
     private ScreenRect _selection;
-    private ScreenRect? _result;
+    private RegionSelection? _result;
     private bool _closed;
 
     public RegionOverlayWindow(
@@ -48,7 +49,7 @@ public partial class RegionOverlayWindow : Window
             _remainingSeconds = _delaySeconds;
             CountdownBadge.IsVisible = true;
             CountdownText.Text = $"Capture in {_remainingSeconds}s";
-            HintText.Text = "Drag to select while the countdown runs  •  Esc cancels";
+            HintText.Text = "Drag to select; menus are available after selection  •  Esc cancels";
             _countdownTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _countdownTimer.Tick += OnCountdownTick;
         }
@@ -57,7 +58,7 @@ public partial class RegionOverlayWindow : Window
         Closed += OnOverlayClosed;
     }
 
-    public Task<ScreenRect?> WaitForSelectionAsync() => _completion.Task;
+    public Task<RegionSelection?> WaitForSelectionAsync() => _completion.Task;
 
     private void OnOverlayOpened(object? sender, EventArgs e)
     {
@@ -88,12 +89,6 @@ public partial class RegionOverlayWindow : Window
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         var point = e.GetCurrentPoint(this);
-        if (point.Properties.IsRightButtonPressed)
-        {
-            Cancel();
-            return;
-        }
-
         if (!point.Properties.IsLeftButtonPressed)
         {
             return;
@@ -137,13 +132,9 @@ public partial class RegionOverlayWindow : Window
             return;
         }
 
-        if (_delaySeconds == 0 || _countdownExpired)
-        {
-            Accept();
-            return;
-        }
-
-        HintText.Text = $"Selection set — capturing in {_remainingSeconds}s  •  Esc cancels";
+        // Close the selector immediately so the user can interact with the
+        // desktop (including right-click menus) during the remaining countdown.
+        Accept();
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -153,7 +144,7 @@ public partial class RegionOverlayWindow : Window
             Cancel();
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && !_selection.IsEmpty && (_delaySeconds == 0 || _countdownExpired))
+        else if (e.Key == Key.Enter && !_selection.IsEmpty)
         {
             Accept();
             e.Handled = true;
@@ -166,15 +157,9 @@ public partial class RegionOverlayWindow : Window
         if (_remainingSeconds > 0)
         {
             CountdownText.Text = $"Capture in {_remainingSeconds}s";
-            if (!_selection.IsEmpty && !_dragging)
-            {
-                HintText.Text = $"Selection set — capturing in {_remainingSeconds}s  •  Esc cancels";
-            }
-
             return;
         }
 
-        _countdownExpired = true;
         _countdownTimer?.Stop();
         CountdownText.Text = "Time's up";
 
@@ -237,7 +222,7 @@ public partial class RegionOverlayWindow : Window
             return;
         }
 
-        _result = _selection;
+        _result = new RegionSelection(_selection, Math.Max(0, _remainingSeconds));
         Close();
     }
 
