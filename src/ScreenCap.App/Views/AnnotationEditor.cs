@@ -35,7 +35,9 @@ public sealed class AnnotationEditor : Control
 
     public AnnotationColor ActiveColor { get; set; } = AnnotationColor.Red;
 
-    public double SizeScale { get; set; } = 1.0;
+    public double TextSizeScale { get; set; } = 1.0;
+
+    public double StrokeSizeScale { get; set; } = 1.0;
 
     public IReadOnlyList<Annotation> Annotations => _annotations;
 
@@ -157,7 +159,7 @@ public sealed class AnnotationEditor : Control
         {
             var scale = GetImageScale();
             var imageFontSize = Math.Clamp(
-                AnnotationGeometry.DefaultTextFontSize(_image.PixelSize.Height) * SizeScale,
+                AnnotationGeometry.DefaultTextFontSize(_image.PixelSize.Height) * TextSizeScale,
                 12,
                 96);
             TextRequested?.Invoke(
@@ -179,9 +181,9 @@ public sealed class AnnotationEditor : Control
             _draftStart,
             _draftStart,
             StrokeWidth: Math.Clamp(
-                AnnotationGeometry.DefaultStrokeWidth(_image.PixelSize.Width) * SizeScale,
+                AnnotationGeometry.DefaultStrokeWidth(_image.PixelSize.Width) * StrokeSizeScale,
                 1,
-                24));
+                40));
         e.Pointer.Capture(this);
         InvalidateVisual();
         e.Handled = true;

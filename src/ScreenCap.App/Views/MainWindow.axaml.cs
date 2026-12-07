@@ -522,12 +522,21 @@ public partial class MainWindow : Window
 
     private void UpdateAnnotationSize()
     {
-        AnnotationEditor.SizeScale = AnnotationSizeCombo.SelectedIndex switch
+        var index = AnnotationSizeCombo.SelectedIndex;
+        AnnotationEditor.TextSizeScale = index switch
         {
             0 => 0.6,
             1 => 0.8,
             3 => 1.35,
             4 => 1.7,
+            _ => 1.0
+        };
+        AnnotationEditor.StrokeSizeScale = index switch
+        {
+            0 => 0.4,
+            1 => 0.6,
+            3 => 2.0,
+            4 => 3.2,
             _ => 1.0
         };
     }
