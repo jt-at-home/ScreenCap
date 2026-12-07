@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:ScreenCap.App.Views"
+        x:Class="ScreenCap.App.Views.RegionOverlayWindow"
+        Title="Select a region"
+        WindowDecorations="None"
+        CanResize="False"
+        Topmost="True"
+        ShowInTaskbar="False"
+        WindowStartupLocation="Manual"
+        Background="Black"
+        Cursor="Cross"
+        Focusable="True"
+        PointerPressed="OnPointerPressed"
+        PointerMoved="OnPointerMoved"
+        PointerReleased="OnPointerReleased"
+        KeyDown="OnKeyDown">
+
+  <Grid>
+    <local:RegionOverlayControl Name="Overlay" />
+
+    <Border Name="HintBadge"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Margin="0,28,0,0"
+            Padding="14,8"
+            CornerRadius="8"
+            Background="#CC111318">
+      <TextBlock Text="Drag to select  •  Enter accepts  •  Esc cancels"
+                 Foreground="#F4F5F7"
+                 FontSize="13" />
+    </Border>
+
+    <Border Name="SizeBadge"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Padding="8,4"
+            CornerRadius="6"
+            Background="#E6111318"
+            IsVisible="False">
+      <TextBlock Name="SizeText" Foreground="White" FontSize="12" />
+    </Border>
+  </Grid>
+</Window>

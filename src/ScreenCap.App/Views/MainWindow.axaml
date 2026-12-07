@@ -1,0 +1,178 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ScreenCap.App.Views.MainWindow"
+        Title="ScreenCap"
+        Icon="avares://ScreenCap/Assets/screencap.png"
+        Width="1100"
+        Height="760"
+        MinWidth="900"
+        MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Background="#0F1115">
+
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <Border Grid.Row="0"
+            Padding="24,20"
+            Background="#151922"
+            BorderBrush="#252B36"
+            BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="0" Spacing="4">
+          <TextBlock Text="ScreenCap"
+                     FontSize="27"
+                     FontWeight="SemiBold"
+                     Foreground="White" />
+          <TextBlock Name="ScreenInfoText"
+                     Text="Starting…"
+                     Foreground="#98A1B0"
+                     FontSize="13" />
+        </StackPanel>
+
+        <Button Grid.Column="1"
+                Name="SettingsButton"
+                Content="Settings"
+                Padding="16,8"
+                VerticalAlignment="Center"
+                Click="SettingsButton_Click" />
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="1"
+            Padding="24,14"
+            Background="#11151D"
+            BorderBrush="#202633"
+            BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="10">
+        <Button Grid.Column="0"
+                Name="ScreenButton"
+                Content="Capture screen"
+                Click="ScreenButton_Click"
+                IsEnabled="False" />
+        <Button Grid.Column="1"
+                Name="RegionButton"
+                Content="Capture region"
+                Click="RegionButton_Click"
+                IsEnabled="False" />
+        <Button Grid.Column="2"
+                Name="WindowButton"
+                Content="Capture window"
+                Click="WindowButton_Click"
+                IsEnabled="False" />
+
+        <TextBlock Grid.Column="3"
+                   Text="Delay"
+                   Foreground="#98A1B0"
+                   VerticalAlignment="Center"
+                   Margin="14,0,0,0" />
+        <ComboBox Grid.Column="4"
+                  Name="DelayCombo"
+                  Width="130"
+                  SelectedIndex="0">
+          <ComboBoxItem Content="No delay" />
+          <ComboBoxItem Content="3 seconds" />
+          <ComboBoxItem Content="5 seconds" />
+          <ComboBoxItem Content="10 seconds" />
+        </ComboBox>
+
+        <TextBlock Grid.Column="6"
+                   Name="HotkeyStatusText"
+                   Text="Hotkey: not registered"
+                   Foreground="#98A1B0"
+                   FontSize="12"
+                   VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="2" Margin="24">
+      <Border Background="#0B0D12"
+              BorderBrush="#252B36"
+              BorderThickness="1"
+              CornerRadius="10">
+        <Grid>
+          <Image Name="PreviewImage"
+                 Stretch="Uniform"
+                 Margin="18"
+                 RenderOptions.BitmapInterpolationMode="HighQuality" />
+
+          <StackPanel Name="PreviewPlaceholder"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Spacing="8">
+            <TextBlock Text="No capture yet"
+                       FontSize="22"
+                       FontWeight="SemiBold"
+                       Foreground="#737D8D"
+                       HorizontalAlignment="Center" />
+            <TextBlock Text="Capture the screen, a region, or the active window."
+                       Foreground="#5F6878"
+                       HorizontalAlignment="Center" />
+          </StackPanel>
+
+          <ProgressBar Name="BusyBar"
+                       IsIndeterminate="True"
+                       IsVisible="False"
+                       Height="3"
+                       VerticalAlignment="Top"
+                       Margin="1" />
+        </Grid>
+      </Border>
+
+      <Border Name="ErrorBanner"
+              VerticalAlignment="Top"
+              HorizontalAlignment="Center"
+              Margin="20"
+              Padding="16,10"
+              CornerRadius="8"
+              Background="#5A1D24"
+              BorderBrush="#A53844"
+              BorderThickness="1"
+              IsVisible="False">
+        <TextBlock Name="ErrorText"
+                   Foreground="#FFD8DC"
+                   TextWrapping="Wrap"
+                   MaxWidth="720" />
+      </Border>
+    </Grid>
+
+    <Border Grid.Row="3"
+            Padding="24,14"
+            Background="#151922"
+            BorderBrush="#252B36"
+            BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="18">
+        <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+          <TextBlock Name="StatusText"
+                     Text="Ready."
+                     Foreground="#D7DBE3"
+                     FontSize="13" />
+          <TextBlock Name="PathText"
+                     Text=""
+                     Foreground="#7E8796"
+                     FontSize="12"
+                     TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center">
+          <Button Name="SaveButton"
+                  Content="Save"
+                  Click="SaveButton_Click"
+                  IsEnabled="False" />
+          <Button Name="SaveAsButton"
+                  Content="Save as…"
+                  Click="SaveAsButton_Click"
+                  IsEnabled="False" />
+          <Button Name="CopyButton"
+                  Content="Copy"
+                  Click="CopyButton_Click"
+                  IsEnabled="False" />
+          <Button Name="OpenFolderButton"
+                  Content="Open folder"
+                  Click="OpenFolderButton_Click" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

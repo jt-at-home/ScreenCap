@@ -1,0 +1,532 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using ScreenCap.App.Services;
+using ScreenCap.Core;
+using ScreenCap.X11;
+
+namespace ScreenCap.App.Views;
+
+public partial class MainWindow : Window
+{
+    private readonly SettingsStore _settingsStore;
+    private AppSettings _settings;
+    private readonly string? _startupWarning;
+
+    private X11CaptureEngine? _engine;
+    private HotkeyService? _hotkeyService;
+    private WriteableBitmap? _bitmap;
+    private CaptureFrame? _frame;
+    private string? _currentPath;
+    private bool _busy;
+    private bool _ready;
+    private bool _initializing;
+    private bool _closed;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        _settingsStore = new SettingsStore();
+        _settings = _settingsStore.Load(out _startupWarning);
+        DelayCombo.SelectedIndex = DelayToIndex(_settings.DelaySeconds);
+
+        Opened += OnOpened;
+        Closed += OnClosed;
+    }
+
+    private async void OnOpened(object? sender, EventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        _initializing = true;
+        await InitializeAsync();
+    }
+
+    private async Task InitializeAsync()
+    {
+        if (IsWaylandSession())
+        {
+            ShowFatal("ScreenCap currently requires an X11 session. Wayland capture is not supported yet.");
+            return;
+        }
+
+        try
+        {
+            var engine = await Task.Run(() => new X11CaptureEngine());
+            var bounds = await Task.Run(() => engine.GetScreenBounds());
+            _engine = engine;
+
+            try
+            {
+                _hotkeyService = new HotkeyService();
+                _hotkeyService.Pressed += OnHotkeyPressed;
+
+                if (_hotkeyService.TryRegister(_settings.Hotkey, out var hotkeyError))
+                {
+                    UpdateHotkeyLabel();
+                }
+                else
+                {
+                    HotkeyStatusText.Text = "Hotkey unavailable";
+                    HotkeyStatusText.Foreground = Avalonia.Media.Brush.Parse("#E5A34A");
+                    ShowError("The global hotkey could not be registered. " + hotkeyError);
+                }
+            }
+            catch (Exception hotkeyException)
+            {
+                _hotkeyService?.Dispose();
+                _hotkeyService = null;
+                HotkeyStatusText.Text = "Hotkey unavailable";
+                HotkeyStatusText.Foreground = Avalonia.Media.Brush.Parse("#E5A34A");
+                ShowError("The global hotkey is unavailable: " + hotkeyException.Message);
+            }
+
+            _ready = true;
+            ScreenInfoText.Text = $"X11 display • {bounds.Width} × {bounds.Height} pixels";
+            SetReadyState(true);
+            SetStatus("Ready. Capture a screen, region, or the active window.");
+
+            if (!string.IsNullOrWhiteSpace(_startupWarning))
+            {
+                ShowError(_startupWarning);
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowFatal("Screen capture could not start: " + ex.Message);
+        }
+    }
+
+    private void OnHotkeyPressed()
+    {
+        if (!_ready || _busy)
+        {
+            return;
+        }
+
+        var mode = _settings.HotkeyAction switch
+        {
+            HotkeyAction.FullScreen => CaptureMode.FullScreen,
+            HotkeyAction.ActiveWindow => CaptureMode.ActiveWindow,
+            _ => CaptureMode.Region
+        };
+
+        _ = StartCaptureAsync(mode);
+    }
+
+    private async void ScreenButton_Click(object? sender, RoutedEventArgs e) =>
+        await StartCaptureAsync(CaptureMode.FullScreen);
+
+    private async void RegionButton_Click(object? sender, RoutedEventArgs e) =>
+        await StartCaptureAsync(CaptureMode.Region);
+
+    private async void WindowButton_Click(object? sender, RoutedEventArgs e) =>
+        await StartCaptureAsync(CaptureMode.ActiveWindow);
+
+    private async Task StartCaptureAsync(CaptureMode mode)
+    {
+        if (!_ready || _engine is null || _busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        HideError();
+        SetBusyState(true);
+
+        var wasVisible = IsVisible;
+        try
+        {
+            if (wasVisible)
+            {
+                Hide();
+                await Task.Delay(mode == CaptureMode.ActiveWindow ? 250 : 150);
+            }
+
+            CaptureFrame frame;
+            if (mode == CaptureMode.ActiveWindow)
+            {
+                var bounds = await Task.Run(() => _engine.GetActiveWindowBounds());
+                if (!await RunCountdownAsync(mode))
+                {
+                    return;
+                }
+
+                await Task.Delay(150);
+                frame = await Task.Run(() => _engine.CaptureRegion(bounds));
+            }
+            else
+            {
+                if (!await RunCountdownAsync(mode))
+                {
+                    return;
+                }
+
+                await Task.Delay(150);
+                var full = await Task.Run(() => _engine.CaptureFullScreen());
+
+                if (mode == CaptureMode.Region)
+                {
+                    var selected = await SelectRegionAsync(full);
+                    if (selected is null)
+                    {
+                        return;
+                    }
+
+                    frame = full.Crop(selected.Value);
+                }
+                else
+                {
+                    frame = full;
+                }
+            }
+
+            SetPreview(frame);
+            if (_settings.AutoSave)
+            {
+                SaveToDefault();
+            }
+        }
+        catch (X11Exception ex)
+        {
+            ShowError(ex.Message);
+            SetStatus("Capture failed.", error: true);
+        }
+        catch (Exception ex)
+        {
+            ShowError("Capture failed: " + ex.Message);
+            SetStatus("Capture failed.", error: true);
+        }
+        finally
+        {
+            _busy = false;
+            SetBusyState(false);
+            if (!_closed)
+            {
+                RestoreWindow();
+            }
+        }
+    }
+
+    private async Task<ScreenRect?> SelectRegionAsync(CaptureFrame frame)
+    {
+        var overlay = new RegionOverlayWindow(
+            frame,
+            new ScreenRect(frame.OriginX, frame.OriginY, frame.Width, frame.Height),
+            Screens.Primary?.Scaling ?? 1.0);
+
+        var completion = overlay.WaitForSelectionAsync();
+        overlay.Show();
+        overlay.Activate();
+        overlay.Focus();
+
+        return await completion;
+    }
+
+    private async Task<bool> RunCountdownAsync(CaptureMode mode)
+    {
+        var seconds = SelectedDelay;
+        if (seconds <= 0)
+        {
+            return true;
+        }
+
+        var countdown = new CountdownWindow();
+        return await countdown.RunAsync(seconds, activateForKeyboard: mode != CaptureMode.ActiveWindow);
+    }
+
+    private void SetPreview(CaptureFrame frame)
+    {
+        _frame = frame;
+        _currentPath = null;
+        PathText.Text = string.Empty;
+
+        _bitmap?.Dispose();
+        _bitmap = BitmapFactory.Create(frame);
+        PreviewImage.Source = _bitmap;
+        PreviewPlaceholder.IsVisible = false;
+
+        SetPreviewActions(true);
+        SetStatus($"Captured {frame.Width} × {frame.Height}. Choose Save or Copy.");
+    }
+
+    private void SaveToDefault()
+    {
+        if (_bitmap is null || _frame is null)
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(_settings.SaveDirectory);
+            var path = CaptureFileNamer.CreatePath(_settings.SaveDirectory);
+            _bitmap.Save(path, PngBitmapEncoderOptions.Default);
+            _currentPath = path;
+            PathText.Text = path;
+            SetStatus("Saved to " + path);
+        }
+        catch (Exception ex)
+        {
+            ShowError("Could not save the screenshot: " + ex.Message);
+        }
+    }
+
+    private void SaveButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_bitmap is null)
+        {
+            return;
+        }
+
+        if (_currentPath is null)
+        {
+            SaveToDefault();
+            return;
+        }
+
+        try
+        {
+            _bitmap.Save(_currentPath, PngBitmapEncoderOptions.Default);
+            SetStatus("Saved to " + _currentPath);
+        }
+        catch (Exception ex)
+        {
+            ShowError("Could not save the screenshot: " + ex.Message);
+        }
+    }
+
+    private async void SaveAsButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_bitmap is null || _frame is null)
+        {
+            return;
+        }
+
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save screenshot",
+            SuggestedFileName = _currentPath is null
+                ? $"ScreenCap_{DateTime.Now:yyyyMMdd_HHmmss}.png"
+                : Path.GetFileName(_currentPath),
+            DefaultExtension = "png",
+            FileTypeChoices = new[]
+            {
+                new FilePickerFileType("PNG image")
+                {
+                    Patterns = new[] { "*.png" }
+                }
+            }
+        });
+
+        if (file is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var path = file.Path.LocalPath;
+            _bitmap.Save(path, PngBitmapEncoderOptions.Default);
+            _currentPath = path;
+            PathText.Text = path;
+            SetStatus("Saved to " + path);
+        }
+        catch (Exception ex)
+        {
+            ShowError("Could not save the screenshot: " + ex.Message);
+        }
+    }
+
+    private async void CopyButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_bitmap is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is null)
+            {
+                ShowError("The system clipboard is not available.");
+                return;
+            }
+
+            await ClipboardExtensions.SetBitmapAsync(clipboard, _bitmap);
+            SetStatus("Copied the screenshot to the clipboard.");
+        }
+        catch (Exception ex)
+        {
+            ShowError("Could not copy the screenshot: " + ex.Message);
+        }
+    }
+
+    private void OpenFolderButton_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(_settings.SaveDirectory);
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = _settings.SaveDirectory,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            ShowError("Could not open the save folder: " + ex.Message);
+        }
+    }
+
+    private async void SettingsButton_Click(object? sender, RoutedEventArgs e)
+    {
+        var dialog = new SettingsWindow(_settings);
+        var result = await dialog.ShowDialog<AppSettings?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        var hotkeyChanged = !string.Equals(result.Hotkey, _settings.Hotkey, StringComparison.OrdinalIgnoreCase);
+        if (hotkeyChanged)
+        {
+            if (_hotkeyService is null)
+            {
+                ShowError("The hotkey service is not available.");
+                return;
+            }
+
+            if (!_hotkeyService.TryChange(result.Hotkey, out var hotkeyError))
+            {
+                ShowError("The hotkey could not be changed. " + hotkeyError);
+                return;
+            }
+        }
+
+        _settings = result;
+        try
+        {
+            _settingsStore.Save(_settings);
+        }
+        catch (Exception ex)
+        {
+            ShowError("The settings could not be saved: " + ex.Message);
+        }
+
+        DelayCombo.SelectedIndex = DelayToIndex(_settings.DelaySeconds);
+        UpdateHotkeyLabel();
+        SetStatus("Settings saved.");
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        _closed = true;
+        _hotkeyService?.Dispose();
+        _hotkeyService = null;
+        _bitmap?.Dispose();
+        _bitmap = null;
+    }
+
+    private int SelectedDelay => DelayCombo.SelectedIndex switch
+    {
+        1 => 3,
+        2 => 5,
+        3 => 10,
+        _ => 0
+    };
+
+    private void SetBusyState(bool busy)
+    {
+        BusyBar.IsVisible = busy;
+        SettingsButton.IsEnabled = !busy;
+        ScreenButton.IsEnabled = !busy && _ready;
+        RegionButton.IsEnabled = !busy && _ready;
+        WindowButton.IsEnabled = !busy && _ready;
+        SetPreviewActions(!busy && _frame is not null);
+    }
+
+    private void SetReadyState(bool ready)
+    {
+        _ready = ready;
+        ScreenButton.IsEnabled = ready && !_busy;
+        RegionButton.IsEnabled = ready && !_busy;
+        WindowButton.IsEnabled = ready && !_busy;
+    }
+
+    private void SetPreviewActions(bool enabled)
+    {
+        SaveButton.IsEnabled = enabled;
+        SaveAsButton.IsEnabled = enabled;
+        CopyButton.IsEnabled = enabled;
+    }
+
+    private void RestoreWindow()
+    {
+        if (!IsVisible)
+        {
+            Show();
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+    }
+
+    private void UpdateHotkeyLabel()
+    {
+        var current = _hotkeyService?.Current;
+        HotkeyStatusText.Text = current is null ? "Hotkey: unavailable" : $"Hotkey: {current}";
+        HotkeyStatusText.Foreground = Avalonia.Media.Brush.Parse(current is null ? "#E5A34A" : "#98A1B0");
+    }
+
+    private void SetStatus(string message, bool error = false)
+    {
+        StatusText.Text = message;
+        StatusText.Foreground = Avalonia.Media.Brush.Parse(error ? "#FF8A95" : "#D7DBE3");
+    }
+
+    private void ShowError(string message)
+    {
+        ErrorText.Text = message;
+        ErrorBanner.IsVisible = true;
+    }
+
+    private void HideError()
+    {
+        ErrorBanner.IsVisible = false;
+    }
+
+    private void ShowFatal(string message)
+    {
+        _ready = false;
+        ScreenInfoText.Text = "X11 capture unavailable";
+        SetReadyState(false);
+        ShowError(message);
+        SetStatus("Screen capture is unavailable.", error: true);
+    }
+
+    private static bool IsWaylandSession() =>
+        string.Equals(Environment.GetEnvironmentVariable("XDG_SESSION_TYPE"), "wayland",
+            StringComparison.OrdinalIgnoreCase);
+
+    private static int DelayToIndex(int seconds) => seconds switch
+    {
+        3 => 1,
+        5 => 2,
+        10 => 3,
+        _ => 0
+    };
+}

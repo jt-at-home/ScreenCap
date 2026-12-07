@@ -1,0 +1,138 @@
+# ScreenCap
+
+A custom Linux screen-capture desktop tool written entirely in **C# / .NET 10**, with an
+Avalonia desktop UI and direct X11 capture through `libX11.so.6` P/Invoke.
+
+No external screenshot utility is used: `XGetImage` is called directly and the resulting
+XImage is converted to BGRA in managed code.
+
+## Features
+
+- Capture the whole X11 screen (all monitors in the virtual root)
+- Drag-to-select a region over a frozen screenshot
+- Capture the active window area
+- Optional 3/5/10-second countdown
+- Preview, PNG **Save**, **Save As**, and image **Copy** to the X11 clipboard
+- Configurable global hotkey (default `Ctrl+Shift+S`)
+- Persistent settings
+
+## Requirements
+
+- Linux with an **X11** session. Wayland is not supported in this version.
+- .NET 10 SDK, or .NET 11 SDK with the pinned `global.json`.
+- The X11 client runtime library `libX11.so.6` (Debian/Ubuntu/Mint package `libx11-6`).
+- Avalonia runs on X11 through its desktop backend.
+
+## Build and run
+
+```bash
+./scripts/build.sh
+./scripts/run.sh
+```
+
+`build.sh` restores, builds Release, and runs all tests. `run.sh` starts the app with
+`dotnet run`.
+
+To produce a publish folder:
+
+```bash
+./scripts/publish.sh
+# artifacts/publish/linux-x64/
+```
+
+Run the published executable with the X11 display available:
+
+```bash
+./artifacts/publish/linux-x64/ScreenCap
+```
+
+## Using the app
+
+- **Capture screen** — captures the complete virtual X11 screen.
+- **Capture region** — freezes the screen, opens a full-screen selector, and crops the
+  selected rectangle. Drag in any direction. `Enter` accepts, `Esc` or right-click cancels.
+- **Capture window** — captures the focused window's visible screen area. The global
+  hotkey is the most reliable way to use this: focus the target, then press the hotkey.
+  When started from the button, ScreenCap hides itself and waits briefly for focus to
+  return to the previous window.
+- **Delay** — shows a countdown before capture. The countdown is hidden before the
+  screenshot is taken so it does not appear in the image.
+- **Save** writes a PNG to the configured folder using a timestamped filename.
+  **Save as…** chooses another path. **Copy** places the image on the clipboard.
+
+The app must remain running for the global hotkey and the X11 clipboard selection to
+work. Closing the main window exits the app.
+
+## Defaults
+
+| Setting | Default |
+| --- | --- |
+| Save folder | `~/Pictures/ScreenCap` |
+| Hotkey | `Ctrl+Shift+S` |
+| Hotkey action | Select a region |
+| Delay | No delay |
+| Auto-save | Off |
+
+Settings are stored at:
+
+```text
+$XDG_CONFIG_HOME/ScreenCap/settings.json
+# or ~/.config/ScreenCap/settings.json
+```
+
+Supported hotkey syntax uses `Ctrl`, `Alt`, `Shift`, and `Super` modifiers plus one key.
+Examples: `Ctrl+Shift+S`, `Super+Print`, `Alt+F5`. `PrintScreen` is accepted as an alias
+for `Print`; however, desktop environments often reserve it, so ScreenCap reports a
+conflict instead of silently failing.
+
+## Architecture
+
+```text
+src/ScreenCap.X11/   Xlib P/Invoke, XImage-to-BGRA conversion, screen/window bounds,
+                     active-window lookup, global hotkey grab/poll
+src/ScreenCap.Core/  settings, hotkey parsing, selection geometry, cropping, file naming
+src/ScreenCap.App/   Avalonia UI, preview, PNG save, clipboard, countdown, region overlay
+tests/               unit tests and X11 integration tests
+```
+
+Capture flow:
+
+1. The app hides itself and waits for the compositor to repaint.
+2. `X11CaptureEngine` opens an X display, clips the requested rectangle to the root,
+   calls `XGetImage`, converts the XImage to tightly packed BGRA, and destroys the image.
+3. The UI converts BGRA into an Avalonia `WriteableBitmap`.
+4. Save uses Avalonia's PNG encoder; Copy uses the Avalonia clipboard API.
+
+## Tests
+
+```bash
+dotnet test tests/ScreenCap.Tests/ScreenCap.Tests.csproj
+```
+
+The X11 integration tests are skipped automatically when `DISPLAY` is not set. They
+verify screen bounds, region capture, full-screen dimensions, and invalid-region errors.
+Unit tests cover pixel conversion (16/24/32 bpp, both byte orders), settings, hotkey
+parsing, selection geometry, cropping, and filename collisions.
+
+## Known limitations
+
+- **X11 only.** Wayland requires an xdg-desktop-portal/PipeWire backend, which is not
+  implemented.
+- **No cursor capture.** The pointer is not composited into screenshots.
+- **Active-window capture is a screen-area capture**, not isolated off-screen content.
+  Overlapping windows are part of the captured pixels.
+- A single X screen/Xinerama root is assumed. Multiple X screens are not supported.
+- Mixed per-monitor scaling is not modelled; X11 uses a global scale.
+- The clipboard image is owned by ScreenCap while it runs. Once the app exits, an X11
+  clipboard manager may or may not preserve it.
+- No annotations, scrolling capture, video/GIF capture, OCR, tray icon, or upload.
+
+## Troubleshooting
+
+- **“libX11.so.6 was not found”** — install `libx11-6`.
+- **“Could not open the X11 display”** — run inside an X11 session; check `echo $DISPLAY`.
+- **Hotkey unavailable** — another application already grabs that combination. Choose a
+  different hotkey in Settings. `Ctrl+Shift+S` is a good default because many desktops
+  reserve `PrintScreen`.
+- **Save failed with read-only/permission errors** — choose a writable folder in Settings.
+  The current folder is shown in the status bar after saving.
