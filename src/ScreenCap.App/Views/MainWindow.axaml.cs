@@ -151,11 +151,12 @@ public partial class MainWindow : Window
                 await Task.Delay(mode == CaptureMode.ActiveWindow ? 250 : 150);
             }
 
+            var delaySeconds = SelectedDelay;
             CaptureFrame frame;
             if (mode == CaptureMode.ActiveWindow)
             {
                 var bounds = await Task.Run(() => _engine.GetActiveWindowBounds());
-                if (!await RunCountdownAsync(mode))
+                if (!await RunCountdownAsync(delaySeconds, activateForKeyboard: false))
                 {
                     return;
                 }
@@ -163,9 +164,25 @@ public partial class MainWindow : Window
                 await Task.Delay(150);
                 frame = await Task.Run(() => _engine.CaptureRegion(bounds));
             }
+            else if (mode == CaptureMode.Region && delaySeconds > 0)
+            {
+                // Freeze only for showing the selector. The countdown runs while
+                // the user selects, and the selected area is captured live after
+                // the countdown expires.
+                await Task.Delay(150);
+                var preview = await Task.Run(() => _engine.CaptureFullScreen());
+                var selected = await SelectRegionAsync(preview, delaySeconds);
+                if (selected is null)
+                {
+                    return;
+                }
+
+                await Task.Delay(150);
+                frame = await Task.Run(() => _engine.CaptureRegion(selected.Value));
+            }
             else
             {
-                if (!await RunCountdownAsync(mode))
+                if (!await RunCountdownAsync(delaySeconds))
                 {
                     return;
                 }
@@ -216,12 +233,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task<ScreenRect?> SelectRegionAsync(CaptureFrame frame)
+    private async Task<ScreenRect?> SelectRegionAsync(CaptureFrame frame, int countdownSeconds = 0)
     {
         var overlay = new RegionOverlayWindow(
             frame,
             new ScreenRect(frame.OriginX, frame.OriginY, frame.Width, frame.Height),
-            Screens.Primary?.Scaling ?? 1.0);
+            Screens.Primary?.Scaling ?? 1.0,
+            countdownSeconds);
 
         var completion = overlay.WaitForSelectionAsync();
         overlay.Show();
@@ -231,16 +249,15 @@ public partial class MainWindow : Window
         return await completion;
     }
 
-    private async Task<bool> RunCountdownAsync(CaptureMode mode)
+    private async Task<bool> RunCountdownAsync(int seconds, bool activateForKeyboard = true)
     {
-        var seconds = SelectedDelay;
         if (seconds <= 0)
         {
             return true;
         }
 
         var countdown = new CountdownWindow();
-        return await countdown.RunAsync(seconds, activateForKeyboard: mode != CaptureMode.ActiveWindow);
+        return await countdown.RunAsync(seconds, activateForKeyboard);
     }
 
     private void SetPreview(CaptureFrame frame)

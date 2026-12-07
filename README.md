@@ -55,8 +55,12 @@ Run the published executable with the X11 display available:
   hotkey is the most reliable way to use this: focus the target, then press the hotkey.
   When started from the button, ScreenCap hides itself and waits briefly for focus to
   return to the previous window.
-- **Delay** — shows a countdown before capture. The countdown is hidden before the
-  screenshot is taken so it does not appear in the image.
+- **Delay** — for screen and window captures, shows a countdown before capture.
+  For region captures, the selector opens immediately and the countdown runs while
+  you drag. When the countdown ends, ScreenCap hides the selector and captures the
+  selected area from the **live screen** — not the frozen image used for selecting.
+  If the countdown ends before you finish selecting, the selector stays open and
+  captures as soon as you release a valid selection.
 - **Save** writes a PNG to the configured folder using a timestamped filename.
   **Save as…** chooses another path. **Copy** places the image on the clipboard.
 

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using ScreenCap.App.Services;
 using ScreenCap.Core;
 
@@ -13,25 +14,44 @@ public partial class RegionOverlayWindow : Window
     private readonly Bitmap _bitmap;
     private readonly TaskCompletionSource<ScreenRect?> _completion =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly int _delaySeconds;
 
+    private DispatcherTimer? _countdownTimer;
+    private int _remainingSeconds;
+    private bool _countdownExpired;
     private Point _start;
     private bool _dragging;
     private ScreenRect _selection;
     private ScreenRect? _result;
     private bool _closed;
 
-    public RegionOverlayWindow(CaptureFrame frame, ScreenRect screenBounds, double renderScaling)
+    public RegionOverlayWindow(
+        CaptureFrame frame,
+        ScreenRect screenBounds,
+        double renderScaling,
+        int delaySeconds = 0)
     {
         InitializeComponent();
 
         _frame = frame;
         _bitmap = BitmapFactory.Create(frame);
         Overlay.Image = _bitmap;
+        _delaySeconds = Math.Max(0, delaySeconds);
 
         var scale = renderScaling > 0 ? renderScaling : 1.0;
         Position = new PixelPoint(screenBounds.X, screenBounds.Y);
         Width = frame.Width / scale;
         Height = frame.Height / scale;
+
+        if (_delaySeconds > 0)
+        {
+            _remainingSeconds = _delaySeconds;
+            CountdownBadge.IsVisible = true;
+            CountdownText.Text = $"Capture in {_remainingSeconds}s";
+            HintText.Text = "Drag to select while the countdown runs  •  Esc cancels";
+            _countdownTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _countdownTimer.Tick += OnCountdownTick;
+        }
 
         Opened += OnOverlayOpened;
         Closed += OnOverlayClosed;
@@ -43,6 +63,7 @@ public partial class RegionOverlayWindow : Window
     {
         Activate();
         Focus();
+        _countdownTimer?.Start();
     }
 
     private void OnOverlayClosed(object? sender, EventArgs e)
@@ -53,6 +74,13 @@ public partial class RegionOverlayWindow : Window
         }
 
         _closed = true;
+        if (_countdownTimer is not null)
+        {
+            _countdownTimer.Stop();
+            _countdownTimer.Tick -= OnCountdownTick;
+            _countdownTimer = null;
+        }
+
         _bitmap.Dispose();
         _completion.TrySetResult(_result);
     }
@@ -104,10 +132,18 @@ public partial class RegionOverlayWindow : Window
         e.Pointer.Capture(null);
         e.Handled = true;
 
-        if (!_selection.IsEmpty)
+        if (_selection.IsEmpty)
+        {
+            return;
+        }
+
+        if (_delaySeconds == 0 || _countdownExpired)
         {
             Accept();
+            return;
         }
+
+        HintText.Text = $"Selection set — capturing in {_remainingSeconds}s  •  Esc cancels";
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -117,11 +153,44 @@ public partial class RegionOverlayWindow : Window
             Cancel();
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && !_selection.IsEmpty)
+        else if (e.Key == Key.Enter && !_selection.IsEmpty && (_delaySeconds == 0 || _countdownExpired))
         {
             Accept();
             e.Handled = true;
         }
+    }
+
+    private void OnCountdownTick(object? sender, EventArgs e)
+    {
+        _remainingSeconds--;
+        if (_remainingSeconds > 0)
+        {
+            CountdownText.Text = $"Capture in {_remainingSeconds}s";
+            if (!_selection.IsEmpty && !_dragging)
+            {
+                HintText.Text = $"Selection set — capturing in {_remainingSeconds}s  •  Esc cancels";
+            }
+
+            return;
+        }
+
+        _countdownExpired = true;
+        _countdownTimer?.Stop();
+        CountdownText.Text = "Time's up";
+
+        if (_selection.IsEmpty)
+        {
+            HintText.Text = "Time's up — drag to select a region  •  Esc cancels";
+            return;
+        }
+
+        if (_dragging)
+        {
+            HintText.Text = "Time's up — release to capture";
+            return;
+        }
+
+        Accept();
     }
 
     private void UpdateSelection(Point current)
