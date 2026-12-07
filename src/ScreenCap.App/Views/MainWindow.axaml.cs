@@ -1,13 +1,18 @@
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using ScreenCap.App.Annotations;
 using ScreenCap.App.Services;
 using ScreenCap.Core;
+using ScreenCap.Core.Annotations;
 using ScreenCap.X11;
 
 namespace ScreenCap.App.Views;
@@ -22,6 +27,7 @@ public partial class MainWindow : Window
     private HotkeyService? _hotkeyService;
     private TrayService? _trayService;
     private WriteableBitmap? _bitmap;
+    private RenderTargetBitmap? _clipboardBitmap;
     private CaptureFrame? _frame;
     private string? _currentPath;
     private bool _busy;
@@ -29,6 +35,10 @@ public partial class MainWindow : Window
     private bool _initializing;
     private bool _closed;
     private bool _exitRequested;
+    private AnnotationColor _annotationColor = AnnotationColor.Red;
+    private ImagePoint? _pendingTextPoint;
+    private AnnotationColor _pendingTextColor = AnnotationColor.Red;
+    private double _pendingTextImageFontSize = 24;
 
     public MainWindow()
     {
@@ -42,6 +52,10 @@ public partial class MainWindow : Window
         Closing += OnClosing;
         Closed += OnClosed;
         PropertyChanged += OnWindowPropertyChanged;
+        KeyDown += OnMainWindowKeyDown;
+        AnnotationEditor.AnnotationsChanged += OnAnnotationsChanged;
+        AnnotationEditor.TextRequested += OnAnnotationTextRequested;
+        UpdateAnnotationControls();
     }
 
     private async void OnOpened(object? sender, EventArgs e)
@@ -447,14 +461,223 @@ public partial class MainWindow : Window
         _frame = frame;
         _currentPath = null;
         PathText.Text = string.Empty;
+        HideAnnotationText();
 
+        AnnotationEditor.SetImage(null);
         _bitmap?.Dispose();
         _bitmap = BitmapFactory.Create(frame);
-        PreviewImage.Source = _bitmap;
+        AnnotationEditor.SetImage(_bitmap);
+        AnnotationEditor.ActiveColor = _annotationColor;
+        AnnotationToolbar.IsVisible = true;
         PreviewPlaceholder.IsVisible = false;
 
+        UpdateAnnotationControls();
         SetPreviewActions(true);
         SetStatus($"Captured {frame.Width} × {frame.Height}. Choose Save or Copy.");
+    }
+
+    private void AnnotationTool_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton button ||
+            button.Tag is not string tag ||
+            !Enum.TryParse<AnnotationKind>(tag, out var tool))
+        {
+            return;
+        }
+
+        AnnotationEditor.ActiveTool = tool;
+        UpdateToolButtons();
+    }
+
+    private void AnnotationColor_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button ||
+            button.Tag is not string tag ||
+            !Enum.TryParse<AnnotationColor>(tag, out var color))
+        {
+            return;
+        }
+
+        _annotationColor = color;
+        AnnotationEditor.ActiveColor = color;
+        UpdateColorButtons();
+    }
+
+    private void AnnotationUndoButton_Click(object? sender, RoutedEventArgs e)
+    {
+        CommitAnnotationText();
+        AnnotationEditor.Undo();
+    }
+
+    private void AnnotationClearButton_Click(object? sender, RoutedEventArgs e)
+    {
+        CommitAnnotationText();
+        AnnotationEditor.Clear();
+    }
+
+    private void UpdateAnnotationControls()
+    {
+        var canAnnotate = _frame is not null && !_busy;
+        AnnotationToolbar.IsEnabled = canAnnotate;
+        AnnotationUndoButton.IsEnabled = canAnnotate && AnnotationEditor.CanUndo;
+        AnnotationClearButton.IsEnabled = canAnnotate && AnnotationEditor.HasAnnotations;
+        UpdateToolButtons();
+        UpdateColorButtons();
+    }
+
+    private void UpdateToolButtons()
+    {
+        var tool = AnnotationEditor.ActiveTool;
+        BoxToolButton.IsChecked = tool == AnnotationKind.Rectangle;
+        EllipseToolButton.IsChecked = tool == AnnotationKind.Ellipse;
+        LineToolButton.IsChecked = tool == AnnotationKind.Line;
+        ArrowToolButton.IsChecked = tool == AnnotationKind.Arrow;
+        TextToolButton.IsChecked = tool == AnnotationKind.Text;
+    }
+
+    private void UpdateColorButtons()
+    {
+        var buttons = new[]
+        {
+            (RedColorButton, AnnotationColor.Red),
+            (BlueColorButton, AnnotationColor.Blue),
+            (GreenColorButton, AnnotationColor.Green),
+            (WhiteColorButton, AnnotationColor.White),
+            (BlackColorButton, AnnotationColor.Black)
+        };
+
+        var unselectedBorder = new SolidColorBrush(Color.Parse("#55FFFFFF"));
+        foreach (var (button, color) in buttons)
+        {
+            var selected = color == _annotationColor;
+            button.BorderBrush = selected ? Brushes.White : unselectedBorder;
+            button.BorderThickness = new Thickness(selected ? 3 : 1);
+        }
+    }
+
+    private void OnAnnotationsChanged(object? sender, EventArgs e)
+    {
+        UpdateAnnotationControls();
+
+        if (_frame is null)
+        {
+            return;
+        }
+
+        SetStatus(AnnotationEditor.HasAnnotations
+            ? "Annotated. Save or Copy to keep the annotations."
+            : $"Captured {_frame.Width} × {_frame.Height}. Choose Save or Copy.");
+    }
+
+    private void OnAnnotationTextRequested(object? sender, AnnotationTextRequestedEventArgs e)
+    {
+        if (_frame is null || _bitmap is null)
+        {
+            return;
+        }
+
+        CommitAnnotationText();
+
+        _pendingTextPoint = e.ImagePoint;
+        _pendingTextColor = _annotationColor;
+        _pendingTextImageFontSize = e.ImageFontSize;
+
+        var color = AnnotationRenderer.ToColor(_pendingTextColor);
+        AnnotationTextBox.Foreground = new SolidColorBrush(color);
+        AnnotationTextBox.BorderBrush = new SolidColorBrush(color);
+        AnnotationTextBox.Background = new SolidColorBrush(
+            _pendingTextColor == AnnotationColor.Black
+                ? Color.FromArgb(245, 255, 255, 255)
+                : Color.FromArgb(238, 17, 19, 24));
+        AnnotationTextBox.FontSize = Math.Clamp(e.PreviewFontSize, 12, 56);
+        AnnotationTextBox.Text = string.Empty;
+
+        var left = Math.Clamp(e.ViewPoint.X, 0, Math.Max(0, AnnotationEditor.Bounds.Width - 300));
+        var top = Math.Clamp(e.ViewPoint.Y, 0, Math.Max(0, AnnotationEditor.Bounds.Height - 40));
+        Canvas.SetLeft(AnnotationTextBox, left);
+        Canvas.SetTop(AnnotationTextBox, top);
+
+        AnnotationTextLayer.IsHitTestVisible = true;
+        AnnotationTextBox.IsVisible = true;
+        AnnotationTextBox.Focus();
+    }
+
+    private void AnnotationTextBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            CommitAnnotationText();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            HideAnnotationText();
+            e.Handled = true;
+        }
+    }
+
+    private void AnnotationTextBox_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        CommitAnnotationText();
+    }
+
+    private void CommitAnnotationText()
+    {
+        if (!AnnotationTextBox.IsVisible)
+        {
+            return;
+        }
+
+        var text = AnnotationTextBox.Text;
+        var point = _pendingTextPoint;
+        var color = _pendingTextColor;
+        var fontSize = _pendingTextImageFontSize;
+        HideAnnotationText();
+
+        if (point is not null && !string.IsNullOrWhiteSpace(text))
+        {
+            AnnotationEditor.AddText(point.Value, text.Trim(), fontSize, color);
+        }
+    }
+
+    private void HideAnnotationText()
+    {
+        AnnotationTextBox.IsVisible = false;
+        AnnotationTextLayer.IsHitTestVisible = false;
+        AnnotationTextBox.Text = string.Empty;
+        _pendingTextPoint = null;
+    }
+
+    private void OnMainWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Z &&
+            e.KeyModifiers.HasFlag(KeyModifiers.Control) &&
+            !AnnotationTextBox.IsVisible &&
+            _frame is not null &&
+            AnnotationEditor.CanUndo)
+        {
+            AnnotationEditor.Undo();
+            e.Handled = true;
+        }
+    }
+
+    private void SaveBitmap(string path)
+    {
+        CommitAnnotationText();
+        if (_bitmap is null)
+        {
+            return;
+        }
+
+        if (AnnotationEditor.HasAnnotations)
+        {
+            using var composed = AnnotationExporter.Compose(_bitmap, AnnotationEditor.Annotations);
+            composed.Save(path, PngBitmapEncoderOptions.Default);
+        }
+        else
+        {
+            _bitmap.Save(path, PngBitmapEncoderOptions.Default);
+        }
     }
 
     private void SaveToDefault()
@@ -468,7 +691,7 @@ public partial class MainWindow : Window
         {
             Directory.CreateDirectory(_settings.SaveDirectory);
             var path = CaptureFileNamer.CreatePath(_settings.SaveDirectory);
-            _bitmap.Save(path, PngBitmapEncoderOptions.Default);
+            SaveBitmap(path);
             _currentPath = path;
             PathText.Text = path;
             SetStatus("Saved to " + path);
@@ -494,7 +717,7 @@ public partial class MainWindow : Window
 
         try
         {
-            _bitmap.Save(_currentPath, PngBitmapEncoderOptions.Default);
+            SaveBitmap(_currentPath);
             SetStatus("Saved to " + _currentPath);
         }
         catch (Exception ex)
@@ -534,7 +757,7 @@ public partial class MainWindow : Window
         try
         {
             var path = file.Path.LocalPath;
-            _bitmap.Save(path, PngBitmapEncoderOptions.Default);
+            SaveBitmap(path);
             _currentPath = path;
             PathText.Text = path;
             SetStatus("Saved to " + path);
@@ -561,7 +784,30 @@ public partial class MainWindow : Window
                 return;
             }
 
-            await ClipboardExtensions.SetBitmapAsync(clipboard, _bitmap);
+            CommitAnnotationText();
+            RenderTargetBitmap? composed = null;
+            if (AnnotationEditor.HasAnnotations)
+            {
+                composed = AnnotationExporter.Compose(_bitmap, AnnotationEditor.Annotations);
+            }
+
+            Bitmap clipboardImage = composed is not null ? composed : _bitmap;
+            try
+            {
+                await ClipboardExtensions.SetBitmapAsync(clipboard, clipboardImage);
+            }
+            catch
+            {
+                composed?.Dispose();
+                throw;
+            }
+
+            // The X11 clipboard reads the bitmap after SetBitmapAsync returns.
+            // Keep the composed bitmap alive until the next copy or app shutdown.
+            var previous = _clipboardBitmap;
+            _clipboardBitmap = composed;
+            previous?.Dispose();
+
             SetStatus("Copied the screenshot to the clipboard.");
         }
         catch (Exception ex)
@@ -653,6 +899,12 @@ public partial class MainWindow : Window
         _trayService = null;
         _hotkeyService?.Dispose();
         _hotkeyService = null;
+        AnnotationEditor.AnnotationsChanged -= OnAnnotationsChanged;
+        AnnotationEditor.TextRequested -= OnAnnotationTextRequested;
+        HideAnnotationText();
+        AnnotationEditor.SetImage(null);
+        _clipboardBitmap?.Dispose();
+        _clipboardBitmap = null;
         _bitmap?.Dispose();
         _bitmap = null;
     }
@@ -688,6 +940,7 @@ public partial class MainWindow : Window
         SaveButton.IsEnabled = enabled;
         SaveAsButton.IsEnabled = enabled;
         CopyButton.IsEnabled = enabled;
+        AnnotationToolbar.IsEnabled = enabled;
     }
 
     private void RestoreWindow()

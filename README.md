@@ -13,6 +13,9 @@ XImage is converted to BGRA in managed code.
 - Capture the active window area
 - Optional 3/5/10-second countdown
 - Preview, PNG **Save**, **Save As**, and image **Copy** to the X11 clipboard
+- Annotation editor: boxes, ellipses/circles, lines, arrows, and text
+- Five annotation colors: red, blue, green, white, black
+- Undo and clear annotations; annotations are flattened into saved/copied images
 - Configurable global hotkey (default `Ctrl+Shift+S`)
 - Optional system tray mode that keeps the app and hotkey running after the
   window is closed or minimized
@@ -71,8 +74,17 @@ Run the published executable with the X11 display available:
   as you release a valid selection. Timed screen and window captures show the same
   thin frame around the screen or current active window; the window frame follows
   focus changes and is hidden just before the capture.
+- **Annotate** — after a capture, the annotation toolbar appears above the preview.
+  Choose **Box**, **Ellipse**, **Line**, **Arrow**, or **Text**, pick a color, then draw
+  over the image. Hold **Shift** while dragging Box/Ellipse to constrain to a
+  square/circle. Text opens an inline editor: `Enter` commits, `Esc` cancels, and
+  clicking elsewhere commits non-empty text. **Undo** removes the last annotation;
+  **Clear** removes all. `Ctrl+Z` also undoes the last annotation.
 - **Save** writes a PNG to the configured folder using a timestamped filename.
   **Save as…** chooses another path. **Copy** places the image on the clipboard.
+  Annotations are flattened into the PNG/clipboard bitmap at full capture resolution.
+  Auto-save writes the raw capture when it is taken; after annotating, press Save to
+  write the annotated image.
 
 The app must remain running for the global hotkey and the X11 clipboard selection to
 work. When **Close and minimize to the tray** is enabled (the default), closing or
@@ -108,9 +120,10 @@ conflict instead of silently failing.
 ```text
 src/ScreenCap.X11/   Xlib P/Invoke, XImage-to-BGRA conversion, screen/window bounds,
                      active-window lookup, global hotkey grab/poll
-src/ScreenCap.Core/  settings, hotkey parsing, selection geometry, cropping, file naming
-src/ScreenCap.App/   Avalonia UI, preview, PNG save, clipboard, countdown, region overlay,
-                     system tray icon and menu
+src/ScreenCap.Core/  settings, hotkey parsing, selection geometry, cropping, file naming,
+                     annotation model and geometry
+src/ScreenCap.App/   Avalonia UI, preview, annotation editor/renderer/exporter, PNG save,
+                     clipboard, countdown, region overlay, system tray icon and menu
 tests/               unit tests and X11 integration tests
 ```
 
@@ -131,7 +144,8 @@ dotnet test tests/ScreenCap.Tests/ScreenCap.Tests.csproj
 The X11 integration tests are skipped automatically when `DISPLAY` is not set. They
 verify screen bounds, region capture, full-screen dimensions, and invalid-region errors.
 Unit tests cover pixel conversion (16/24/32 bpp, both byte orders), settings, hotkey
-parsing, selection geometry, cropping, and filename collisions.
+parsing, selection geometry, cropping, filename collisions, and annotation geometry
+(rectangles, Shift constraints, arrowheads, clamping, and size thresholds).
 
 ## Known limitations
 
@@ -146,7 +160,12 @@ parsing, selection geometry, cropping, and filename collisions.
   clipboard manager may or may not preserve it.
 - Tray support depends on the desktop environment. If no system tray is available,
   ScreenCap reports it and closing the window exits.
-- No annotations, scrolling capture, video/GIF capture, OCR, or upload.
+- Annotations cannot be selected, moved, resized, or deleted individually; use Undo or
+  Clear and redraw. There is no redo.
+- Text annotations are single-line and cannot be edited after placement.
+- Annotations are flattened into the output image and are not saved as an editable
+  sidecar/project.
+- No scrolling capture, video/GIF capture, OCR, or upload.
 
 ## Troubleshooting
 

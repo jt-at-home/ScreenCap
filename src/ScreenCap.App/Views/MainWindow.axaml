@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:ScreenCap.App.Views"
         x:Class="ScreenCap.App.Views.MainWindow"
         Title="ScreenCap"
         Icon="avares://ScreenCap/Assets/screencap.png"
@@ -10,7 +11,7 @@
         WindowStartupLocation="CenterScreen"
         Background="#0F1115">
 
-  <Grid RowDefinitions="Auto,Auto,*,Auto">
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
     <Border Grid.Row="0"
             Padding="24,20"
             Background="#151922"
@@ -83,16 +84,161 @@
       </Grid>
     </Border>
 
-    <Grid Grid.Row="2" Margin="24">
+    <Border Grid.Row="2"
+            Name="AnnotationToolbar"
+            IsVisible="False"
+            Padding="24,10"
+            Background="#11151D"
+            BorderBrush="#202633"
+            BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <StackPanel Grid.Column="0"
+                    Orientation="Horizontal"
+                    Spacing="6"
+                    VerticalAlignment="Center">
+          <TextBlock Text="Annotate"
+                     Foreground="#D7DBE3"
+                     FontSize="12"
+                     FontWeight="SemiBold"
+                     VerticalAlignment="Center"
+                     Margin="0,0,8,0" />
+
+          <ToggleButton Name="BoxToolButton"
+                        Tag="Rectangle"
+                        Content="Box"
+                        Padding="10,5"
+                        IsChecked="True"
+                        Click="AnnotationTool_Click" />
+          <ToggleButton Name="EllipseToolButton"
+                        Tag="Ellipse"
+                        Content="Ellipse"
+                        Padding="10,5"
+                        Click="AnnotationTool_Click" />
+          <ToggleButton Name="LineToolButton"
+                        Tag="Line"
+                        Content="Line"
+                        Padding="10,5"
+                        Click="AnnotationTool_Click" />
+          <ToggleButton Name="ArrowToolButton"
+                        Tag="Arrow"
+                        Content="Arrow"
+                        Padding="10,5"
+                        Click="AnnotationTool_Click" />
+          <ToggleButton Name="TextToolButton"
+                        Tag="Text"
+                        Content="Text"
+                        Padding="10,5"
+                        Click="AnnotationTool_Click" />
+
+          <Border Width="1"
+                  Background="#2B3444"
+                  Margin="10,3" />
+
+          <TextBlock Text="Color"
+                     Foreground="#98A1B0"
+                     FontSize="12"
+                     VerticalAlignment="Center"
+                     Margin="0,0,4,0" />
+          <Button Name="RedColorButton"
+                  Tag="Red"
+                  Width="22"
+                  Height="22"
+                  Padding="0"
+                  CornerRadius="11"
+                  Background="#FF3B30"
+                  BorderBrush="White"
+                  BorderThickness="2"
+                  ToolTip.Tip="Red"
+                  Click="AnnotationColor_Click" />
+          <Button Name="BlueColorButton"
+                  Tag="Blue"
+                  Width="22"
+                  Height="22"
+                  Padding="0"
+                  CornerRadius="11"
+                  Background="#2F80ED"
+                  BorderBrush="#55FFFFFF"
+                  BorderThickness="1"
+                  ToolTip.Tip="Blue"
+                  Click="AnnotationColor_Click" />
+          <Button Name="GreenColorButton"
+                  Tag="Green"
+                  Width="22"
+                  Height="22"
+                  Padding="0"
+                  CornerRadius="11"
+                  Background="#27AE60"
+                  BorderBrush="#55FFFFFF"
+                  BorderThickness="1"
+                  ToolTip.Tip="Green"
+                  Click="AnnotationColor_Click" />
+          <Button Name="WhiteColorButton"
+                  Tag="White"
+                  Width="22"
+                  Height="22"
+                  Padding="0"
+                  CornerRadius="11"
+                  Background="#FFFFFF"
+                  BorderBrush="#55FFFFFF"
+                  BorderThickness="1"
+                  ToolTip.Tip="White"
+                  Click="AnnotationColor_Click" />
+          <Button Name="BlackColorButton"
+                  Tag="Black"
+                  Width="22"
+                  Height="22"
+                  Padding="0"
+                  CornerRadius="11"
+                  Background="#000000"
+                  BorderBrush="#55FFFFFF"
+                  BorderThickness="1"
+                  ToolTip.Tip="Black"
+                  Click="AnnotationColor_Click" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="6"
+                    VerticalAlignment="Center">
+          <Button Name="AnnotationUndoButton"
+                  Content="Undo"
+                  IsEnabled="False"
+                  Click="AnnotationUndoButton_Click" />
+          <Button Name="AnnotationClearButton"
+                  Content="Clear"
+                  IsEnabled="False"
+                  Click="AnnotationClearButton_Click" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="3" Margin="24">
       <Border Background="#0B0D12"
               BorderBrush="#252B36"
               BorderThickness="1"
               CornerRadius="10">
         <Grid>
-          <Image Name="PreviewImage"
-                 Stretch="Uniform"
-                 Margin="18"
-                 RenderOptions.BitmapInterpolationMode="HighQuality" />
+          <views:AnnotationEditor Name="AnnotationEditor" Margin="18" />
+
+          <Canvas Name="AnnotationTextLayer"
+                  Margin="18"
+                  IsHitTestVisible="False">
+            <TextBox Name="AnnotationTextBox"
+                     IsVisible="False"
+                     Width="300"
+                     MinHeight="34"
+                     Padding="7,5"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     TextWrapping="NoWrap"
+                     AcceptsReturn="False"
+                     PlaceholderText="Type text, Enter to add"
+                     Background="#EE111318"
+                     BorderBrush="#4C9DFF"
+                     BorderThickness="1"
+                     KeyDown="AnnotationTextBox_KeyDown"
+                     LostFocus="AnnotationTextBox_LostFocus" />
+          </Canvas>
 
           <StackPanel Name="PreviewPlaceholder"
                       HorizontalAlignment="Center"
@@ -134,7 +280,7 @@
       </Border>
     </Grid>
 
-    <Border Grid.Row="3"
+    <Border Grid.Row="4"
             Padding="24,14"
             Background="#151922"
             BorderBrush="#252B36"
