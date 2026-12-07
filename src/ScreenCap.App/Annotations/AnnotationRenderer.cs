@@ -113,8 +113,7 @@ public static class AnnotationRenderer
         var head = AnnotationGeometry.CreateArrowHead(
             annotation.Start,
             annotation.End,
-            headLength: 18,
-            headWidth: 14);
+            annotation.StrokeWidth > 0 ? annotation.StrokeWidth : 4);
 
         var start = ToPoint(annotation.Start, imageRect, scale);
         var baseCenter = ToPoint(head.BaseCenter, imageRect, scale);

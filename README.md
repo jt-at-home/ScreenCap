@@ -16,6 +16,7 @@ XImage is converted to BGRA in managed code.
 - Annotation editor: boxes, ellipses/circles, lines, arrows, and text
 - Five annotation colors: red, blue, green, white, black
 - Annotation size selector (1–5) for line thickness and text size
+- Arrowheads scale with the arrow's line thickness
 - Undo and clear annotations; annotations are flattened into saved/copied images
 - Configurable global hotkey (default `Ctrl+Shift+S`)
 - Optional system tray mode that keeps the app and hotkey running after the

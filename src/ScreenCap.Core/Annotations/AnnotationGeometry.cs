@@ -10,6 +10,10 @@ public static class AnnotationGeometry
 {
     public const double MinimumRectangleSize = 3;
     public const double MinimumLineLength = 4;
+    public const double ArrowHeadLengthPerStroke = 4.7;
+    public const double ArrowHeadWidthRatio = 0.78;
+    public const double MinimumArrowHeadLength = 12;
+    public const double MaximumArrowHeadLength = 80;
 
     public static ImagePoint Clamp(ImagePoint point, int imageWidth, int imageHeight) =>
         new(
@@ -38,6 +42,19 @@ public static class AnnotationGeometry
         return new ImagePoint(
             start.X + signX * size,
             start.Y + signY * size);
+    }
+
+    public static ArrowHead CreateArrowHead(
+        ImagePoint start,
+        ImagePoint end,
+        double strokeWidth)
+    {
+        var headLength = Math.Clamp(
+            strokeWidth * ArrowHeadLengthPerStroke,
+            MinimumArrowHeadLength,
+            MaximumArrowHeadLength);
+
+        return CreateArrowHead(start, end, headLength, headLength * ArrowHeadWidthRatio);
     }
 
     public static ArrowHead CreateArrowHead(

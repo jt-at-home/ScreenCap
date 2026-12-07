@@ -60,6 +60,38 @@ public sealed class AnnotationGeometryTests
     }
 
     [Fact]
+    public void Arrowhead_scales_with_stroke_width()
+    {
+        var thin = AnnotationGeometry.CreateArrowHead(
+            new ImagePoint(0, 0),
+            new ImagePoint(300, 0),
+            strokeWidth: 2);
+        var thick = AnnotationGeometry.CreateArrowHead(
+            new ImagePoint(0, 0),
+            new ImagePoint(300, 0),
+            strokeWidth: 8);
+
+        Assert.True(Distance(thick.BaseCenter, thick.Tip) > Distance(thin.BaseCenter, thin.Tip));
+        Assert.True(Distance(thick.Left, thick.Right) > Distance(thin.Left, thin.Right));
+    }
+
+    [Fact]
+    public void Arrowhead_length_is_bounded()
+    {
+        var tiny = AnnotationGeometry.CreateArrowHead(
+            new ImagePoint(0, 0),
+            new ImagePoint(300, 0),
+            strokeWidth: 0.1);
+        var huge = AnnotationGeometry.CreateArrowHead(
+            new ImagePoint(0, 0),
+            new ImagePoint(300, 0),
+            strokeWidth: 1000);
+
+        Assert.Equal(AnnotationGeometry.MinimumArrowHeadLength, Distance(tiny.BaseCenter, tiny.Tip), 6);
+        Assert.Equal(AnnotationGeometry.MaximumArrowHeadLength, Distance(huge.BaseCenter, huge.Tip), 6);
+    }
+
+    [Fact]
     public void Clamps_to_image_bounds()
     {
         Assert.Equal(
