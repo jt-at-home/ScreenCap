@@ -293,10 +293,15 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                // The selector closes as soon as the region is chosen. Let the
-                // user interact with the live desktop (context menus included)
-                // for the rest of the countdown.
+                // The full-screen selector closes as soon as the region is chosen,
+                // leaving a thin frame around the selection and the live desktop
+                // interactive (context menus included) for the rest of the countdown.
                 await Task.Delay(150);
+                using var selectionFrame = new SelectionFrame(
+                    selected.Bounds,
+                    Screens.Primary?.Scaling ?? 1.0);
+                selectionFrame.Show();
+
                 if (selected.RemainingSeconds > 0)
                 {
                     if (!await RunCountdownAsync(selected.RemainingSeconds, activateForKeyboard: false))
@@ -307,6 +312,8 @@ public partial class MainWindow : Window
                     await Task.Delay(150);
                 }
 
+                selectionFrame.Hide();
+                await Task.Delay(150);
                 frame = await Task.Run(() => _engine.CaptureRegion(selected.Bounds));
             }
             else

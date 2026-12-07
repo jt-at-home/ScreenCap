@@ -62,12 +62,13 @@ Run the published executable with the X11 display available:
   margin.
 - **Delay** — for screen and window captures, shows a countdown before capture.
   For region captures, the selector opens immediately and the countdown runs while
-  you drag. As soon as you finish selecting, the selector closes and the remaining
-  countdown continues in a small window. That leaves the desktop interactive, so you
-  can right-click and open context menus before the capture. At the end, ScreenCap
-  captures the selected area from the **live screen** — not the frozen image used for
-  selecting. If the countdown expires before you finish selecting, the selector stays
-  open and captures as soon as you release a valid selection.
+  you drag. As soon as you finish selecting, the full-screen selector closes, a thin
+  selection frame remains around the region, and the remaining countdown continues in
+  a small window. That leaves the desktop interactive, so you can right-click and open
+  context menus before the capture. At the end, ScreenCap captures the selected area
+  from the **live screen** — not the frozen image used for selecting. If the countdown
+  expires before you finish selecting, the selector stays open and captures as soon
+  as you release a valid selection.
 - **Save** writes a PNG to the configured folder using a timestamped filename.
   **Save as…** chooses another path. **Copy** places the image on the clipboard.
 
