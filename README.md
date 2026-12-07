@@ -15,6 +15,7 @@ XImage is converted to BGRA in managed code.
 - Preview, PNG **Save**, **Save As**, and image **Copy** to the X11 clipboard
 - Annotation editor: boxes, ellipses/circles, lines, arrows, and text
 - Five annotation colors: red, blue, green, white, black
+- Annotation size selector (1–5) for line thickness and text size
 - Undo and clear annotations; annotations are flattened into saved/copied images
 - Configurable global hotkey (default `Ctrl+Shift+S`)
 - Optional system tray mode that keeps the app and hotkey running after the
@@ -76,7 +77,8 @@ Run the published executable with the X11 display available:
   focus changes and is hidden just before the capture.
 - **Annotate** — after a capture, the annotation toolbar appears above the preview.
   Choose **Box**, **Ellipse**, **Line**, **Arrow**, or **Text**, pick a color, then draw
-  over the image. Hold **Shift** while dragging Box/Ellipse to constrain to a
+  over the image. The **Size** selector (1–5) scales line thickness and text size for
+  new annotations. Hold **Shift** while dragging Box/Ellipse to constrain to a
   square/circle. Text opens an inline editor: `Enter` commits, `Esc` cancels, and
   clicking elsewhere commits non-empty text. **Undo** removes the last annotation;
   **Clear** removes all. `Ctrl+Z` also undoes the last annotation.
@@ -102,6 +104,7 @@ does not provide a system tray — closing the window exits the app.
 | Delay | No delay |
 | Auto-save | Off |
 | Minimize to tray | On |
+| Annotation size | 3 (medium) |
 
 Settings are stored at:
 

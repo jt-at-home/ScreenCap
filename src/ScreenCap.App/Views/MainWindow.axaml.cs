@@ -55,7 +55,9 @@ public partial class MainWindow : Window
         KeyDown += OnMainWindowKeyDown;
         AnnotationEditor.AnnotationsChanged += OnAnnotationsChanged;
         AnnotationEditor.TextRequested += OnAnnotationTextRequested;
+        AnnotationSizeCombo.SelectionChanged += OnAnnotationSizeChanged;
         UpdateAnnotationControls();
+        UpdateAnnotationSize();
     }
 
     private async void OnOpened(object? sender, EventArgs e)
@@ -513,6 +515,21 @@ public partial class MainWindow : Window
     {
         CommitAnnotationText();
         AnnotationEditor.Clear();
+    }
+
+    private void OnAnnotationSizeChanged(object? sender, SelectionChangedEventArgs e) =>
+        UpdateAnnotationSize();
+
+    private void UpdateAnnotationSize()
+    {
+        AnnotationEditor.SizeScale = AnnotationSizeCombo.SelectedIndex switch
+        {
+            0 => 0.6,
+            1 => 0.8,
+            3 => 1.35,
+            4 => 1.7,
+            _ => 1.0
+        };
     }
 
     private void UpdateAnnotationControls()

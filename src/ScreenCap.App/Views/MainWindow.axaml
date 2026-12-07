@@ -194,6 +194,27 @@
                   BorderThickness="1"
                   ToolTip.Tip="Black"
                   Click="AnnotationColor_Click" />
+
+          <Border Width="1"
+                  Background="#2B3444"
+                  Margin="10,3" />
+
+          <TextBlock Text="Size"
+                     Foreground="#98A1B0"
+                     FontSize="12"
+                     VerticalAlignment="Center"
+                     Margin="0,0,4,0" />
+          <ComboBox Name="AnnotationSizeCombo"
+                    Width="64"
+                    SelectedIndex="2"
+                    VerticalAlignment="Center"
+                    ToolTip.Tip="Annotation size: line thickness and text size">
+            <ComboBoxItem Content="1" />
+            <ComboBoxItem Content="2" />
+            <ComboBoxItem Content="3" />
+            <ComboBoxItem Content="4" />
+            <ComboBoxItem Content="5" />
+          </ComboBox>
         </StackPanel>
 
         <StackPanel Grid.Column="1"
