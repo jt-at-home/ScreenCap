@@ -249,7 +249,10 @@ public sealed class X11CaptureEngine
             var values = ReadPropertyLongs(display, root, property, 1);
             if (values is { Length: > 0 } && values[0] != 0)
             {
-                return GetToplevel(display, root, new IntPtr(values[0]));
+                // _NET_ACTIVE_WINDOW identifies the client window. Walking to its
+                // WM frame adds the invisible resize/shadow margin and causes
+                // screenshots to include the desktop behind the window.
+                return ResolveClientWindow(display, root, new IntPtr(values[0]));
             }
         }
 
@@ -261,22 +264,38 @@ public sealed class X11CaptureEngine
                 "No active window could be identified. Focus the window you want and try again.");
         }
 
-        return GetToplevel(display, root, focus);
+        return ResolveClientWindow(display, root, focus);
     }
 
-    private static IntPtr GetToplevel(IntPtr display, IntPtr root, IntPtr window)
+    /// <summary>
+    /// Resolves a focus window to the managed client window. The WM frame that
+    /// wraps the client includes invisible resize/shadow margins, so capturing
+    /// the frame picks up desktop pixels at the edges.
+    /// </summary>
+    private static IntPtr ResolveClientWindow(IntPtr display, IntPtr root, IntPtr window)
     {
+        var clients = ReadClientWindows(display, root);
+        if (clients.Count == 0 || clients.Contains(window))
+        {
+            return window;
+        }
+
         var current = window;
         for (var depth = 0; depth < 64; depth++)
         {
             if (current == IntPtr.Zero || current == root)
+            {
+                break;
+            }
+
+            if (clients.Contains(current))
             {
                 return current;
             }
 
             if (X11Native.XQueryTree(display, current, out _, out var parent, out var children, out _) == 0)
             {
-                return current;
+                break;
             }
 
             if (children != IntPtr.Zero)
@@ -286,13 +305,61 @@ public sealed class X11CaptureEngine
 
             if (parent == IntPtr.Zero || parent == root)
             {
-                return current;
+                break;
             }
 
             current = parent;
         }
 
-        return current;
+        // The focus may be on a child of the frame. Look one level down for a
+        // managed client before falling back to the original window.
+        if (X11Native.XQueryTree(display, current, out _, out _, out var frameChildren, out var count) != 0 &&
+            frameChildren != IntPtr.Zero)
+        {
+            try
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    var child = Marshal.ReadIntPtr(frameChildren, i * IntPtr.Size);
+                    if (clients.Contains(child))
+                    {
+                        return child;
+                    }
+                }
+            }
+            finally
+            {
+                X11Native.XFree(frameChildren);
+            }
+        }
+
+        return window;
+    }
+
+    private static HashSet<IntPtr> ReadClientWindows(IntPtr display, IntPtr root)
+    {
+        var atoms = X11Native.XInternAtom(display, "_NET_CLIENT_LIST", onlyIfExists: 0);
+        if (atoms == IntPtr.Zero)
+        {
+            return new HashSet<IntPtr>();
+        }
+
+        var values = ReadPropertyLongs(display, root, atoms, 4096);
+        if (values is null)
+        {
+            return new HashSet<IntPtr>();
+        }
+
+        var clients = new HashSet<IntPtr>();
+        foreach (var value in values)
+        {
+            if (value != 0)
+            {
+                clients.Add(new IntPtr(value));
+            }
+        }
+
+        return clients;
     }
 
     private static (int Left, int Right, int Top, int Bottom) GetFrameExtents(IntPtr display, IntPtr window)

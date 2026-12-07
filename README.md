@@ -55,7 +55,9 @@ Run the published executable with the X11 display available:
   hotkey is the most reliable way to use this: focus the target, then press the hotkey.
   When started from the button, ScreenCap hides itself and waits briefly for focus to
   return to the previous window. With a delay, the active window is resolved **after**
-  the countdown, so you can change focus while it runs.
+  the countdown, so you can change focus while it runs. The capture uses the client
+  window plus its visible WM frame extents, excluding the WM's invisible resize/shadow
+  margin.
 - **Delay** — for screen and window captures, shows a countdown before capture.
   For region captures, the selector opens immediately and the countdown runs while
   you drag. When the countdown ends, ScreenCap hides the selector and captures the
