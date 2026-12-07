@@ -68,7 +68,9 @@ Run the published executable with the X11 display available:
   context menus before the capture. At the end, ScreenCap captures the selected area
   from the **live screen** — not the frozen image used for selecting. If the countdown
   expires before you finish selecting, the selector stays open and captures as soon
-  as you release a valid selection.
+  as you release a valid selection. Timed screen and window captures show the same
+  thin frame around the screen or current active window; the window frame follows
+  focus changes and is hidden just before the capture.
 - **Save** writes a PNG to the configured folder using a timestamped filename.
   **Save as…** chooses another path. **Copy** places the image on the clipboard.
 

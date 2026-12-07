@@ -266,19 +266,42 @@ public partial class MainWindow : Window
             CaptureFrame frame;
             if (mode == CaptureMode.ActiveWindow)
             {
-                // Resolve the active window after the countdown so the user can
-                // change focus while the timer runs.
-                if (!await RunCountdownAsync(delaySeconds, activateForKeyboard: false))
+                ActiveWindowFrameTracker? tracker = null;
+                if (delaySeconds > 0)
                 {
-                    return;
+                    tracker = new ActiveWindowFrameTracker(
+                        _engine,
+                        Screens.Primary?.Scaling ?? 1.0);
+                    tracker.Start();
                 }
 
-                await Task.Delay(150);
-                frame = await Task.Run(() =>
+                try
                 {
-                    var bounds = _engine.GetActiveWindowBounds();
-                    return _engine.CaptureRegion(bounds);
-                });
+                    // Resolve the active window after the countdown so the user can
+                    // change focus while the timer runs.
+                    if (!await RunCountdownAsync(delaySeconds, activateForKeyboard: false))
+                    {
+                        return;
+                    }
+
+                    if (tracker is not null)
+                    {
+                        tracker.Stop();
+                        tracker.Dispose();
+                        tracker = null;
+                    }
+
+                    await Task.Delay(150);
+                    frame = await Task.Run(() =>
+                    {
+                        var bounds = _engine.GetActiveWindowBounds();
+                        return _engine.CaptureRegion(bounds);
+                    });
+                }
+                finally
+                {
+                    tracker?.Dispose();
+                }
             }
             else if (mode == CaptureMode.Region && delaySeconds > 0)
             {
@@ -318,27 +341,50 @@ public partial class MainWindow : Window
             }
             else
             {
-                if (!await RunCountdownAsync(delaySeconds))
+                SelectionFrame? screenFrame = null;
+                if (mode == CaptureMode.FullScreen && delaySeconds > 0)
                 {
-                    return;
+                    var screenBounds = await Task.Run(() => _engine.GetScreenBounds());
+                    screenFrame = new SelectionFrame(
+                        screenBounds,
+                        Screens.Primary?.Scaling ?? 1.0);
+                    screenFrame.Show();
                 }
 
-                await Task.Delay(150);
-                var full = await Task.Run(() => _engine.CaptureFullScreen());
-
-                if (mode == CaptureMode.Region)
+                try
                 {
-                    var selected = await SelectRegionAsync(full);
-                    if (selected is null)
+                    if (!await RunCountdownAsync(delaySeconds))
                     {
                         return;
                     }
 
-                    frame = full.Crop(selected.Bounds);
+                    await Task.Delay(150);
+                    if (screenFrame is not null)
+                    {
+                        screenFrame.Hide();
+                        await Task.Delay(150);
+                    }
+
+                    var full = await Task.Run(() => _engine.CaptureFullScreen());
+
+                    if (mode == CaptureMode.Region)
+                    {
+                        var selected = await SelectRegionAsync(full);
+                        if (selected is null)
+                        {
+                            return;
+                        }
+
+                        frame = full.Crop(selected.Bounds);
+                    }
+                    else
+                    {
+                        frame = full;
+                    }
                 }
-                else
+                finally
                 {
-                    frame = full;
+                    screenFrame?.Dispose();
                 }
             }
 
