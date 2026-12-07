@@ -155,14 +155,19 @@ public partial class MainWindow : Window
             CaptureFrame frame;
             if (mode == CaptureMode.ActiveWindow)
             {
-                var bounds = await Task.Run(() => _engine.GetActiveWindowBounds());
+                // Resolve the active window after the countdown so the user can
+                // change focus while the timer runs.
                 if (!await RunCountdownAsync(delaySeconds, activateForKeyboard: false))
                 {
                     return;
                 }
 
                 await Task.Delay(150);
-                frame = await Task.Run(() => _engine.CaptureRegion(bounds));
+                frame = await Task.Run(() =>
+                {
+                    var bounds = _engine.GetActiveWindowBounds();
+                    return _engine.CaptureRegion(bounds);
+                });
             }
             else if (mode == CaptureMode.Region && delaySeconds > 0)
             {

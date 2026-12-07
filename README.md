@@ -54,7 +54,8 @@ Run the published executable with the X11 display available:
 - **Capture window** — captures the focused window's visible screen area. The global
   hotkey is the most reliable way to use this: focus the target, then press the hotkey.
   When started from the button, ScreenCap hides itself and waits briefly for focus to
-  return to the previous window.
+  return to the previous window. With a delay, the active window is resolved **after**
+  the countdown, so you can change focus while it runs.
 - **Delay** — for screen and window captures, shows a countdown before capture.
   For region captures, the selector opens immediately and the countdown runs while
   you drag. When the countdown ends, ScreenCap hides the selector and captures the
