@@ -14,6 +14,8 @@ XImage is converted to BGRA in managed code.
 - Optional 3/5/10-second countdown
 - Preview, PNG **Save**, **Save As**, and image **Copy** to the X11 clipboard
 - Configurable global hotkey (default `Ctrl+Shift+S`)
+- Optional system tray mode that keeps the app and hotkey running after the
+  window is closed or minimized
 - Persistent settings
 
 ## Requirements
@@ -68,7 +70,10 @@ Run the published executable with the X11 display available:
   **Save as…** chooses another path. **Copy** places the image on the clipboard.
 
 The app must remain running for the global hotkey and the X11 clipboard selection to
-work. Closing the main window exits the app.
+work. When **Close and minimize to the tray** is enabled (the default), closing or
+minimizing the main window hides it instead of exiting. The tray menu can reopen the
+app, start a capture, open Settings, or exit. If the option is disabled — or the desktop
+does not provide a system tray — closing the window exits the app.
 
 ## Defaults
 
@@ -79,6 +84,7 @@ work. Closing the main window exits the app.
 | Hotkey action | Select a region |
 | Delay | No delay |
 | Auto-save | Off |
+| Minimize to tray | On |
 
 Settings are stored at:
 
@@ -98,7 +104,8 @@ conflict instead of silently failing.
 src/ScreenCap.X11/   Xlib P/Invoke, XImage-to-BGRA conversion, screen/window bounds,
                      active-window lookup, global hotkey grab/poll
 src/ScreenCap.Core/  settings, hotkey parsing, selection geometry, cropping, file naming
-src/ScreenCap.App/   Avalonia UI, preview, PNG save, clipboard, countdown, region overlay
+src/ScreenCap.App/   Avalonia UI, preview, PNG save, clipboard, countdown, region overlay,
+                     system tray icon and menu
 tests/               unit tests and X11 integration tests
 ```
 
@@ -132,7 +139,9 @@ parsing, selection geometry, cropping, and filename collisions.
 - Mixed per-monitor scaling is not modelled; X11 uses a global scale.
 - The clipboard image is owned by ScreenCap while it runs. Once the app exits, an X11
   clipboard manager may or may not preserve it.
-- No annotations, scrolling capture, video/GIF capture, OCR, tray icon, or upload.
+- Tray support depends on the desktop environment. If no system tray is available,
+  ScreenCap reports it and closing the window exits.
+- No annotations, scrolling capture, video/GIF capture, OCR, or upload.
 
 ## Troubleshooting
 
@@ -143,3 +152,7 @@ parsing, selection geometry, cropping, and filename collisions.
   reserve `PrintScreen`.
 - **Save failed with read-only/permission errors** — choose a writable folder in Settings.
   The current folder is shown in the status bar after saving.
+- **Closing does not exit** — enable/disable **Close and minimize to the tray** in
+  Settings. Use **Exit ScreenCap** from the tray menu to quit while tray mode is on.
+- **No tray icon** — your desktop panel may hide new status icons behind an overflow
+  menu, or may not support the StatusNotifier/XEmbed tray protocols.

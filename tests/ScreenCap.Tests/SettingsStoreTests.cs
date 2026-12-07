@@ -17,7 +17,8 @@ public sealed class SettingsStoreTests : IDisposable
             Hotkey = "Super+Print",
             HotkeyAction = HotkeyAction.ActiveWindow,
             DelaySeconds = 5,
-            AutoSave = true
+            AutoSave = true,
+            MinimizeToTray = false
         };
 
         store.Save(settings);
@@ -29,6 +30,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(HotkeyAction.ActiveWindow, loaded.HotkeyAction);
         Assert.Equal(5, loaded.DelaySeconds);
         Assert.True(loaded.AutoSave);
+        Assert.False(loaded.MinimizeToTray);
     }
 
     [Fact]
@@ -45,6 +47,12 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(HotkeySpec.Default, loaded.Hotkey);
         Assert.False(File.Exists(path));
         Assert.True(File.Exists(path + ".bad"));
+    }
+
+    [Fact]
+    public void Minimizes_to_tray_by_default()
+    {
+        Assert.True(new AppSettings().MinimizeToTray);
     }
 
     [Fact]

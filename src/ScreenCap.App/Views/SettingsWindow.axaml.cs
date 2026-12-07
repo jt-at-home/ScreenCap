@@ -19,6 +19,7 @@ public partial class SettingsWindow : Window
         HotkeyActionCombo.SelectedIndex = (int)_working.HotkeyAction;
         DelayCombo.SelectedIndex = DelayToIndex(_working.DelaySeconds);
         AutoSaveCheck.IsChecked = _working.AutoSave;
+        MinimizeToTrayCheck.IsChecked = _working.MinimizeToTray;
     }
 
     private async void OnBrowseClick(object? sender, RoutedEventArgs e)
@@ -66,6 +67,7 @@ public partial class SettingsWindow : Window
         };
         result.DelaySeconds = IndexToDelay(DelayCombo.SelectedIndex);
         result.AutoSave = AutoSaveCheck.IsChecked == true;
+        result.MinimizeToTray = MinimizeToTrayCheck.IsChecked == true;
 
         Close(result);
     }

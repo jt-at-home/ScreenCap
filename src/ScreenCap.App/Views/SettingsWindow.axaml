@@ -3,9 +3,9 @@
         x:Class="ScreenCap.App.Views.SettingsWindow"
         Title="ScreenCap settings"
         Width="560"
-        Height="520"
+        Height="600"
         MinWidth="480"
-        MinHeight="460"
+        MinHeight="540"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
@@ -50,6 +50,10 @@
 
         <CheckBox Name="AutoSaveCheck"
                   Content="Save automatically after each capture"
+                  Foreground="#D7DBE3" />
+
+        <CheckBox Name="MinimizeToTrayCheck"
+                  Content="Close and minimize to the tray (keep the hotkey active)"
                   Foreground="#D7DBE3" />
 
         <TextBlock Name="ErrorText"

@@ -5,6 +5,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using ScreenCap.App.Services;
 using ScreenCap.Core;
 using ScreenCap.X11;
@@ -19,6 +20,7 @@ public partial class MainWindow : Window
 
     private X11CaptureEngine? _engine;
     private HotkeyService? _hotkeyService;
+    private TrayService? _trayService;
     private WriteableBitmap? _bitmap;
     private CaptureFrame? _frame;
     private string? _currentPath;
@@ -26,6 +28,7 @@ public partial class MainWindow : Window
     private bool _ready;
     private bool _initializing;
     private bool _closed;
+    private bool _exitRequested;
 
     public MainWindow()
     {
@@ -36,7 +39,9 @@ public partial class MainWindow : Window
         DelayCombo.SelectedIndex = DelayToIndex(_settings.DelaySeconds);
 
         Opened += OnOpened;
+        Closing += OnClosing;
         Closed += OnClosed;
+        PropertyChanged += OnWindowPropertyChanged;
     }
 
     private async void OnOpened(object? sender, EventArgs e)
@@ -47,6 +52,7 @@ public partial class MainWindow : Window
         }
 
         _initializing = true;
+        ApplyTraySetting();
         await InitializeAsync();
     }
 
@@ -77,6 +83,7 @@ public partial class MainWindow : Window
                 {
                     HotkeyStatusText.Text = "Hotkey unavailable";
                     HotkeyStatusText.Foreground = Avalonia.Media.Brush.Parse("#E5A34A");
+                    _trayService?.SetToolTip("ScreenCap");
                     ShowError("The global hotkey could not be registered. " + hotkeyError);
                 }
             }
@@ -86,6 +93,7 @@ public partial class MainWindow : Window
                 _hotkeyService = null;
                 HotkeyStatusText.Text = "Hotkey unavailable";
                 HotkeyStatusText.Foreground = Avalonia.Media.Brush.Parse("#E5A34A");
+                _trayService?.SetToolTip("ScreenCap");
                 ShowError("The global hotkey is unavailable: " + hotkeyException.Message);
             }
 
@@ -103,6 +111,109 @@ public partial class MainWindow : Window
         {
             ShowFatal("Screen capture could not start: " + ex.Message);
         }
+    }
+
+    private void ApplyTraySetting()
+    {
+        if (!_settings.MinimizeToTray)
+        {
+            _trayService?.Dispose();
+            _trayService = null;
+            return;
+        }
+
+        EnsureTrayIcon();
+    }
+
+    private void EnsureTrayIcon()
+    {
+        if (_trayService is not null || _closed)
+        {
+            return;
+        }
+
+        var service = new TrayService();
+        var created = service.TryCreate(
+            $"ScreenCap — {_settings.Hotkey}",
+            () => RunOnUi(ShowFromTray),
+            () => RunOnUi(() => _ = StartCaptureAsync(CaptureMode.FullScreen)),
+            () => RunOnUi(() => _ = StartCaptureAsync(CaptureMode.Region)),
+            () => RunOnUi(() => _ = StartCaptureAsync(CaptureMode.ActiveWindow)),
+            () => RunOnUi(() => _ = OpenSettingsFromTrayAsync()),
+            () => RunOnUi(ExitFromTray));
+
+        if (created)
+        {
+            _trayService = service;
+            return;
+        }
+
+        ShowError(
+            "The system tray is unavailable: " +
+            (service.Error ?? "the desktop did not accept a tray icon.") +
+            " Closing ScreenCap will exit the app.");
+        service.Dispose();
+    }
+
+    private static void RunOnUi(Action action) => Dispatcher.UIThread.Post(action);
+
+    private void ShowFromTray() => RestoreWindow();
+
+    private async Task OpenSettingsFromTrayAsync()
+    {
+        RestoreWindow();
+        await Task.Yield();
+        await OpenSettingsAsync();
+    }
+
+    private void ExitFromTray()
+    {
+        _exitRequested = true;
+        _trayService?.Dispose();
+        _trayService = null;
+        Close();
+    }
+
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_exitRequested ||
+            e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
+        {
+            return;
+        }
+
+        if (_settings.MinimizeToTray && _trayService?.IsCreated == true)
+        {
+            e.Cancel = true;
+            Hide();
+        }
+    }
+
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != WindowStateProperty ||
+            WindowState != WindowState.Minimized ||
+            !_settings.MinimizeToTray ||
+            _trayService?.IsCreated != true)
+        {
+            return;
+        }
+
+        // Let the window manager finish its minimize request before hiding the
+        // window; reacting inside the property change can deadlock the X11 event
+        // loop on some WMs.
+        DispatcherTimer.RunOnce(() =>
+        {
+            if (WindowState != WindowState.Minimized ||
+                !_settings.MinimizeToTray ||
+                _trayService?.IsCreated != true)
+            {
+                return;
+            }
+
+            WindowState = WindowState.Normal;
+            Hide();
+        }, TimeSpan.FromMilliseconds(120));
     }
 
     private void OnHotkeyPressed()
@@ -410,49 +521,70 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void SettingsButton_Click(object? sender, RoutedEventArgs e)
+    private async void SettingsButton_Click(object? sender, RoutedEventArgs e) =>
+        await OpenSettingsAsync();
+
+    private bool _settingsOpen;
+
+    private async Task OpenSettingsAsync()
     {
-        var dialog = new SettingsWindow(_settings);
-        var result = await dialog.ShowDialog<AppSettings?>(this);
-        if (result is null)
+        if (_settingsOpen)
         {
             return;
         }
 
-        var hotkeyChanged = !string.Equals(result.Hotkey, _settings.Hotkey, StringComparison.OrdinalIgnoreCase);
-        if (hotkeyChanged)
-        {
-            if (_hotkeyService is null)
-            {
-                ShowError("The hotkey service is not available.");
-                return;
-            }
-
-            if (!_hotkeyService.TryChange(result.Hotkey, out var hotkeyError))
-            {
-                ShowError("The hotkey could not be changed. " + hotkeyError);
-                return;
-            }
-        }
-
-        _settings = result;
+        _settingsOpen = true;
         try
         {
-            _settingsStore.Save(_settings);
-        }
-        catch (Exception ex)
-        {
-            ShowError("The settings could not be saved: " + ex.Message);
-        }
+            var dialog = new SettingsWindow(_settings);
+            var result = await dialog.ShowDialog<AppSettings?>(this);
+            if (result is null)
+            {
+                return;
+            }
 
-        DelayCombo.SelectedIndex = DelayToIndex(_settings.DelaySeconds);
-        UpdateHotkeyLabel();
-        SetStatus("Settings saved.");
+            var hotkeyChanged = !string.Equals(result.Hotkey, _settings.Hotkey, StringComparison.OrdinalIgnoreCase);
+            if (hotkeyChanged)
+            {
+                if (_hotkeyService is null)
+                {
+                    ShowError("The hotkey service is not available.");
+                    return;
+                }
+
+                if (!_hotkeyService.TryChange(result.Hotkey, out var hotkeyError))
+                {
+                    ShowError("The hotkey could not be changed. " + hotkeyError);
+                    return;
+                }
+            }
+
+            _settings = result;
+            try
+            {
+                _settingsStore.Save(_settings);
+            }
+            catch (Exception ex)
+            {
+                ShowError("The settings could not be saved: " + ex.Message);
+            }
+
+            ApplyTraySetting();
+            DelayCombo.SelectedIndex = DelayToIndex(_settings.DelaySeconds);
+            UpdateHotkeyLabel();
+            SetStatus("Settings saved.");
+        }
+        finally
+        {
+            _settingsOpen = false;
+        }
     }
 
     private void OnClosed(object? sender, EventArgs e)
     {
         _closed = true;
+        _trayService?.Dispose();
+        _trayService = null;
         _hotkeyService?.Dispose();
         _hotkeyService = null;
         _bitmap?.Dispose();
@@ -494,14 +626,14 @@ public partial class MainWindow : Window
 
     private void RestoreWindow()
     {
-        if (!IsVisible)
-        {
-            Show();
-        }
-
         if (WindowState == WindowState.Minimized)
         {
             WindowState = WindowState.Normal;
+        }
+
+        if (!IsVisible)
+        {
+            Show();
         }
 
         Activate();
@@ -512,6 +644,7 @@ public partial class MainWindow : Window
         var current = _hotkeyService?.Current;
         HotkeyStatusText.Text = current is null ? "Hotkey: unavailable" : $"Hotkey: {current}";
         HotkeyStatusText.Foreground = Avalonia.Media.Brush.Parse(current is null ? "#E5A34A" : "#98A1B0");
+        _trayService?.SetToolTip(current is null ? "ScreenCap" : $"ScreenCap — {current}");
     }
 
     private void SetStatus(string message, bool error = false)

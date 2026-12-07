@@ -19,6 +19,8 @@ public sealed class AppSettings
 
     public bool AutoSave { get; set; }
 
+    public bool MinimizeToTray { get; set; } = true;
+
     public static string DefaultSaveDirectory
     {
         get
@@ -51,7 +53,8 @@ public sealed class AppSettings
         Hotkey = Hotkey,
         HotkeyAction = HotkeyAction,
         DelaySeconds = DelaySeconds,
-        AutoSave = AutoSave
+        AutoSave = AutoSave,
+        MinimizeToTray = MinimizeToTray
     };
 
     public void Normalize()
