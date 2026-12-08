@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=ScreenCap
+GenericName=Screen Capture
+Comment=Capture, annotate and save screenshots on X11
+Exec=ScreenCap
+Icon=screencap
+Terminal=false
+Categories=Graphics;
+Keywords=screenshot;screen;capture;annotate;X11;
+StartupNotify=true
+StartupWMClass=ScreenCap
+SingleMainWindow=true
+X-GNOME-SingleWindow=true

@@ -27,7 +27,8 @@ XImage is converted to BGRA in managed code.
 ## Requirements
 
 - Linux with an **X11** session. Wayland is not supported in this version.
-- .NET 10 SDK, or .NET 11 SDK with the pinned `global.json`.
+- Building from source needs the .NET 10 SDK, or the .NET 11 SDK with the pinned
+  `global.json`. The AppImage bundles the runtime and needs no SDK.
 - The X11 client runtime library `libX11.so.6` (Debian/Ubuntu/Mint package `libx11-6`).
 - Avalonia runs on X11 through its desktop backend.
 
@@ -53,6 +54,37 @@ Run the published executable with the X11 display available:
 ```bash
 ./artifacts/publish/linux-x64/ScreenCap
 ```
+
+### AppImage
+
+`build-appimage.sh` publishes a **self-contained** linux-x86_64 build (the .NET
+runtime is bundled) and wraps it in an AppImage:
+
+```bash
+./scripts/build-appimage.sh
+# dist/ScreenCap-1.0.0-x86_64.AppImage
+```
+
+The script requires `curl` and `mksquashfs` (package `squashfs-tools`). It downloads
+`appimagetool` into `.build/tools/` on first use; set `APPIMAGETOOL=/path/to/appimagetool`
+to use an existing copy. The AppImage itself includes:
+
+- `usr/lib/screencap/` — the published application and bundled runtime
+- a desktop entry and a 256×256 icon for desktop integration
+- an `AppRun` launcher
+
+Make it executable and run it:
+
+```bash
+chmod +x dist/ScreenCap-1.0.0-x86_64.AppImage
+./dist/ScreenCap-1.0.0-x86_64.AppImage
+```
+
+If FUSE is unavailable, run it with `--appimage-extract-and-run`.
+
+The desktop entry sets `SingleMainWindow=true` (plus the older
+`X-GNOME-SingleWindow=true` alias), so desktop environments that support the hint
+activate the already-running ScreenCap window instead of starting a second instance.
 
 ## Using the app
 
@@ -133,6 +165,8 @@ src/ScreenCap.App/   Avalonia UI, preview, annotation editor/renderer/exporter, 
                      clipboard, countdown, region overlay, system tray icon and menu
 tests/               unit tests and X11 integration tests
 docs/                behavior specs, including delayed capture sequencing
+packaging/           AppRun launcher, desktop entry and icon for the AppImage
+scripts/             build, run, publish and AppImage packaging scripts
 ```
 
 Capture flow:
