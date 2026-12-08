@@ -123,6 +123,8 @@ On **Wayland** the differences are:
 - The desktop's backend decides how region/window selection looks; on some desktops the
   dialog offers area, window, and screen choices, and on some the `interactive` hint is
   ignored and a full-screen capture is returned.
+- With the Cinnamon screenshot interface, **Capture window** uses the focused window's
+  screen rectangle (including its visible frame), matching the X11 screen-area capture.
 - **Settings → Wayland region/window capture** chooses between **Desktop portal**
   (default) and **Cinnamon screenshot interface**. Keep the portal default on desktops
   whose portal supports interactive selection (GNOME, KDE, or a newer
@@ -279,6 +281,10 @@ exercising the Wayland code path from an X11 session and vice versa.
   portal supports interactive selection.
 - **“Cinnamon's screenshot interface is not available”** — the setting is Cinnamon-only;
   switch **Wayland region/window capture** back to **Desktop portal**.
+- **Cinnamon crashes while taking screenshots on Wayland** — Cinnamon's experimental
+  Wayland screenshot service can crash when several screenshot requests run at the same
+  time (for example the app plus another screenshot tool). The crash is in Cinnamon, not
+  ScreenCap; avoid concurrent capture requests until Cinnamon's implementation is fixed.
 - **Hotkey unavailable on Wayland** — the desktop does not implement
   `org.freedesktop.portal.GlobalShortcuts`; use the buttons or the tray menu.
 - **Hotkey unavailable on X11** — another application already grabs that combination.

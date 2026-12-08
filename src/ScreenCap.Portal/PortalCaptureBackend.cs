@@ -132,6 +132,25 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
         if (_regionCaptureMode == WaylandCaptureMode.Cinnamon)
         {
             var cinnamon = await GetCinnamonAsync(cancellationToken).ConfigureAwait(false);
+            var rect = await cinnamon.GetFocusedWindowRectAsync(cancellationToken).ConfigureAwait(false);
+            if (rect is not null)
+            {
+                // Capture the window's visible screen rectangle, including its
+                // frame and border, as the X11 active-window capture does.
+                // Cinnamon's window-only capture returns the surface and can
+                // omit the compositor-drawn frame.
+                try
+                {
+                    return await cinnamon.CaptureAreaAsync(rect.Value, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (PortalException)
+                {
+                    // Fall back to the window-only capture if the rectangle
+                    // cannot be captured (for example when it is off-screen).
+                }
+            }
+
             return await cinnamon.CaptureActiveWindowAsync(cancellationToken).ConfigureAwait(false);
         }
 
