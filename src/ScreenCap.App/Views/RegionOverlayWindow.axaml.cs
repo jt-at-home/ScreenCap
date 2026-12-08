@@ -2,69 +2,54 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
-using Avalonia.Threading;
 using ScreenCap.App.Services;
 using ScreenCap.Core;
 
 namespace ScreenCap.App.Views;
 
-public sealed record RegionSelection(ScreenRect Bounds, int RemainingSeconds);
-
+/// <summary>
+/// Full-screen frozen-screenshot selector. It runs no timer: the capture delay
+/// starts only after the user has chosen a region.
+/// </summary>
 public partial class RegionOverlayWindow : Window
 {
     private readonly CaptureFrame _frame;
     private readonly Bitmap _bitmap;
-    private readonly TaskCompletionSource<RegionSelection?> _completion =
+    private readonly TaskCompletionSource<ScreenRect?> _completion =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly int _delaySeconds;
 
-    private DispatcherTimer? _countdownTimer;
-    private int _remainingSeconds;
     private Point _start;
     private bool _dragging;
     private ScreenRect _selection;
-    private RegionSelection? _result;
+    private ScreenRect? _result;
     private bool _closed;
 
     public RegionOverlayWindow(
         CaptureFrame frame,
         ScreenRect screenBounds,
-        double renderScaling,
-        int delaySeconds = 0)
+        double renderScaling)
     {
         InitializeComponent();
 
         _frame = frame;
         _bitmap = BitmapFactory.Create(frame);
         Overlay.Image = _bitmap;
-        _delaySeconds = Math.Max(0, delaySeconds);
 
         var scale = renderScaling > 0 ? renderScaling : 1.0;
         Position = new PixelPoint(screenBounds.X, screenBounds.Y);
         Width = frame.Width / scale;
         Height = frame.Height / scale;
 
-        if (_delaySeconds > 0)
-        {
-            _remainingSeconds = _delaySeconds;
-            CountdownBadge.IsVisible = true;
-            CountdownText.Text = $"Capture in {_remainingSeconds}s";
-            HintText.Text = "Drag to select; menus are available after selection  •  Esc cancels";
-            _countdownTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _countdownTimer.Tick += OnCountdownTick;
-        }
-
         Opened += OnOverlayOpened;
         Closed += OnOverlayClosed;
     }
 
-    public Task<RegionSelection?> WaitForSelectionAsync() => _completion.Task;
+    public Task<ScreenRect?> WaitForSelectionAsync() => _completion.Task;
 
     private void OnOverlayOpened(object? sender, EventArgs e)
     {
         Activate();
         Focus();
-        _countdownTimer?.Start();
     }
 
     private void OnOverlayClosed(object? sender, EventArgs e)
@@ -75,13 +60,6 @@ public partial class RegionOverlayWindow : Window
         }
 
         _closed = true;
-        if (_countdownTimer is not null)
-        {
-            _countdownTimer.Stop();
-            _countdownTimer.Tick -= OnCountdownTick;
-            _countdownTimer = null;
-        }
-
         _bitmap.Dispose();
         _completion.TrySetResult(_result);
     }
@@ -132,8 +110,8 @@ public partial class RegionOverlayWindow : Window
             return;
         }
 
-        // Close the selector immediately so the user can interact with the
-        // desktop (including right-click menus) during the remaining countdown.
+        // Close the selector as soon as the region is chosen. The caller starts
+        // the delay from here, so the capture happens after the selection.
         Accept();
     }
 
@@ -149,33 +127,6 @@ public partial class RegionOverlayWindow : Window
             Accept();
             e.Handled = true;
         }
-    }
-
-    private void OnCountdownTick(object? sender, EventArgs e)
-    {
-        _remainingSeconds--;
-        if (_remainingSeconds > 0)
-        {
-            CountdownText.Text = $"Capture in {_remainingSeconds}s";
-            return;
-        }
-
-        _countdownTimer?.Stop();
-        CountdownText.Text = "Time's up";
-
-        if (_selection.IsEmpty)
-        {
-            HintText.Text = "Time's up — drag to select a region  •  Esc cancels";
-            return;
-        }
-
-        if (_dragging)
-        {
-            HintText.Text = "Time's up — release to capture";
-            return;
-        }
-
-        Accept();
     }
 
     private void UpdateSelection(Point current)
@@ -222,7 +173,7 @@ public partial class RegionOverlayWindow : Window
             return;
         }
 
-        _result = new RegionSelection(_selection, Math.Max(0, _remainingSeconds));
+        _result = _selection;
         Close();
     }
 

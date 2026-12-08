@@ -67,16 +67,16 @@ Run the published executable with the X11 display available:
   window plus its visible WM frame extents, excluding the WM's invisible resize/shadow
   margin.
 - **Delay** — for screen and window captures, shows a countdown before capture.
-  For region captures, the selector opens immediately and the countdown runs while
-  you drag. As soon as you finish selecting, the full-screen selector closes, a thin
-  selection frame remains around the region, and the remaining countdown continues in
-  a small window. That leaves the desktop interactive, so you can right-click and open
-  context menus before the capture. At the end, ScreenCap captures the selected area
-  from the **live screen** — not the frozen image used for selecting. If the countdown
-  expires before you finish selecting, the selector stays open and captures as soon
-  as you release a valid selection. Timed screen and window captures show the same
-  thin frame around the screen or current active window; the window frame follows
-  focus changes and is hidden just before the capture.
+  For region captures, the full-screen selector opens immediately with no timer. Once
+  you finish selecting and release the mouse, the selector closes, a thin selection
+  frame remains around the region, and the full countdown starts. That leaves the
+  desktop interactive, so you can right-click and open context menus before the
+  capture. At the end, ScreenCap captures the selected area from the **live screen**
+  — not the frozen image used for selecting. Timed screen and window captures show
+  the same thin frame around the screen or current active window; the window frame
+  follows focus changes and is hidden just before the capture. The full delayed-capture
+  contract and the Wayland acceptance checklist are in
+  [docs/capture-delay-behavior.md](docs/capture-delay-behavior.md).
 - **Annotate** — after a capture, the annotation toolbar appears above the preview.
   Choose **Box**, **Ellipse**, **Line**, **Arrow**, or **Text**, pick a color, then draw
   over the image. The **Size** selector (1–5) scales line thickness and text size for
@@ -132,6 +132,7 @@ src/ScreenCap.Core/  settings, hotkey parsing, selection geometry, cropping, fil
 src/ScreenCap.App/   Avalonia UI, preview, annotation editor/renderer/exporter, PNG save,
                      clipboard, countdown, region overlay, system tray icon and menu
 tests/               unit tests and X11 integration tests
+docs/                behavior specs, including delayed capture sequencing
 ```
 
 Capture flow:
