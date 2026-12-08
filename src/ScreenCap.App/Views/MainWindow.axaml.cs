@@ -374,39 +374,34 @@ public partial class MainWindow : Window
                 }
                 else if (mode == CaptureMode.Region && delaySeconds > 0)
                 {
-                    // Freeze only for showing the selector. The countdown runs while
-                    // the user selects, and the selected area is captured live after
-                    // the countdown expires.
+                    // Freeze only for showing the selector. The delay starts
+                    // after the user finishes selecting, so the region is
+                    // captured on the live screen when the countdown ends.
                     await Task.Delay(150);
                     var preview = await direct.CaptureFullScreenAsync();
-                    var selected = await SelectRegionAsync(preview, delaySeconds);
-                    if (selected is null)
+                    var selection = await SelectRegionAsync(preview);
+                    if (selection is not ScreenRect bounds)
                     {
                         return;
                     }
 
-                    // The full-screen selector closes as soon as the region is chosen,
-                    // leaving a thin frame around the selection and the live desktop
-                    // interactive (context menus included) for the rest of the countdown.
+                    // Outline the chosen area while the countdown runs, leaving
+                    // the desktop interactive (context menus included).
                     await Task.Delay(150);
                     using var selectionFrame = new SelectionFrame(
-                        selected.Bounds,
+                        bounds,
                         Screens.Primary?.Scaling ?? 1.0);
                     selectionFrame.Show();
 
-                    if (selected.RemainingSeconds > 0)
+                    if (!await RunCountdownAsync(delaySeconds, activateForKeyboard: false))
                     {
-                        if (!await RunCountdownAsync(selected.RemainingSeconds, activateForKeyboard: false))
-                        {
-                            return;
-                        }
-
-                        await Task.Delay(150);
+                        return;
                     }
 
+                    await Task.Delay(150);
                     selectionFrame.Hide();
                     await Task.Delay(150);
-                    frame = await direct.CaptureRegionAsync(selected.Bounds);
+                    frame = await direct.CaptureRegionAsync(bounds);
                 }
                 else
                 {
@@ -439,12 +434,12 @@ public partial class MainWindow : Window
                         if (mode == CaptureMode.Region)
                         {
                             var selected = await SelectRegionAsync(full);
-                            if (selected is null)
+                            if (selected is not ScreenRect bounds)
                             {
                                 return;
                             }
 
-                            frame = full.Crop(selected.Bounds);
+                            frame = full.Crop(bounds);
                         }
                         else
                         {
@@ -513,50 +508,27 @@ public partial class MainWindow : Window
         if (mode == CaptureMode.Region &&
             desktop is PortalCaptureBackend { SupportsDeferredRegionSelection: true } portalBackend)
         {
-            // Start the countdown and the selector together, matching X11. If
-            // the selection finishes first, the countdown keeps running and the
-            // area is captured when it ends; if the countdown already ended, the
-            // area is captured as soon as the selection is released.
-            using var countdownCancellation = new CancellationTokenSource();
-            var countdownTask = RunCountdownAsync(
-                delaySeconds,
-                activateForKeyboard: false,
-                countdownCancellation.Token);
-
+            // Show the desktop's selector first. The countdown starts only after
+            // the user has chosen an area, then that area is captured live.
             var selection = await portalBackend.SelectRegionAsync();
             if (selection is null)
             {
-                countdownCancellation.Cancel();
-                await countdownTask;
                 return null;
             }
 
-            SelectionFrame? selectionFrame = null;
-            try
-            {
-                // Outline the chosen area while the countdown finishes, as the
-                // X11 selection frame does.
-                if (!countdownTask.IsCompleted)
-                {
-                    selectionFrame = new SelectionFrame(
-                        selection.Value,
-                        Screens.Primary?.Scaling ?? 1.0);
-                    selectionFrame.Show();
-                }
+            using var selectionFrame = delaySeconds > 0
+                ? new SelectionFrame(selection.Value, Screens.Primary?.Scaling ?? 1.0)
+                : null;
+            selectionFrame?.Show();
 
-                if (!await countdownTask)
-                {
-                    return null;
-                }
-
-                selectionFrame?.Hide();
-                await Task.Delay(150);
-                return await portalBackend.CaptureSelectedRegionAsync(selection.Value);
-            }
-            finally
+            if (!await RunCountdownAsync(delaySeconds, activateForKeyboard: false))
             {
-                selectionFrame?.Dispose();
+                return null;
             }
+
+            selectionFrame?.Hide();
+            await Task.Delay(150);
+            return await portalBackend.CaptureSelectedRegionAsync(selection.Value);
         }
 
         if (mode == CaptureMode.ActiveWindow &&
@@ -596,13 +568,12 @@ public partial class MainWindow : Window
         };
     }
 
-    private async Task<RegionSelection?> SelectRegionAsync(CaptureFrame frame, int countdownSeconds = 0)
+    private async Task<ScreenRect?> SelectRegionAsync(CaptureFrame frame)
     {
         var overlay = new RegionOverlayWindow(
             frame,
             new ScreenRect(frame.OriginX, frame.OriginY, frame.Width, frame.Height),
-            Screens.Primary?.Scaling ?? 1.0,
-            countdownSeconds);
+            Screens.Primary?.Scaling ?? 1.0);
 
         var completion = overlay.WaitForSelectionAsync();
         overlay.Show();

@@ -27,24 +27,9 @@
             CornerRadius="8"
             Background="#CC111318">
       <TextBlock Name="HintText"
-                 Text="Drag to select  •  Enter accepts  •  Esc cancels"
+                 Text="Drag to select a region  •  Esc cancels"
                  Foreground="#F4F5F7"
                  FontSize="13" />
-    </Border>
-
-    <Border Name="CountdownBadge"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Top"
-            Margin="0,28,28,0"
-            Padding="12,6"
-            CornerRadius="8"
-            Background="#E6111318"
-            IsVisible="False">
-      <TextBlock Name="CountdownText"
-                 Text="Capture in 3s"
-                 Foreground="#FFD479"
-                 FontSize="14"
-                 FontWeight="SemiBold" />
     </Border>
 
     <Border Name="SizeBadge"

@@ -83,18 +83,18 @@ SCREENCAP_CAPTURE_BACKEND=portal ./scripts/run.sh
   client window plus its visible WM frame extents, excluding the WM's invisible
   resize/shadow margin. On Wayland the portal captures the active window, or the
   desktop's dialog lets you pick one.
-- **Delay** — on X11, for screen and window captures, shows a countdown before capture.
-  For region captures, the selector opens immediately and the countdown runs while
-  you drag. As soon as you finish selecting, the full-screen selector closes, a thin
-  selection frame remains around the region, and the remaining countdown continues in
-  a small window. That leaves the desktop interactive, so you can right-click and open
-  context menus before the capture. At the end, ScreenCap captures the selected area
-  from the **live screen** — not the frozen image used for selecting. If the countdown
-  expires before you finish selecting, the selector stays open and captures as soon
-  as you release a valid selection. Timed screen and window captures show the same
-  thin frame around the screen or current active window; the window frame follows
-  focus changes and is hidden just before the capture. On Wayland the countdown runs
-  first and then the portal capture (and its dialog) starts.
+- **Delay** — on X11, screen and window captures show a countdown before capture.
+  For region captures, the full-screen selector opens immediately with no timer. Once
+  you finish selecting and release the mouse, the selector closes, a thin selection
+  frame remains around the region, and the full countdown starts. That leaves the
+  desktop interactive, so you can right-click and open context menus before the
+  capture. At the end, ScreenCap captures the selected area from the **live screen**
+  — not the frozen image used for selecting. Timed screen and window captures show
+  the same thin frame around the screen or current active window; the window frame
+  follows focus changes and is hidden just before the capture. On Wayland with the
+  desktop portal, the countdown runs first and then the portal capture (and its dialog)
+  starts. The full delayed-capture contract and the Wayland acceptance checklist are in
+  [docs/capture-delay-behavior.md](docs/capture-delay-behavior.md).
 - **Annotate** — after a capture, the annotation toolbar appears above the preview.
   Choose **Box**, **Ellipse**, **Line**, **Arrow**, or **Text**, pick a color, then draw
   over the image. The **Size** selector (1–5) scales line thickness and text size for
@@ -133,11 +133,10 @@ On **Wayland** the differences are:
   xdg-desktop-portal-xapp 1.1.3): region capture opens Cinnamon's own selector and window
   capture takes the focused window. The option only affects region/window on Wayland;
   full-screen capture always uses the portal.
-- **Delay** on Wayland: with the Cinnamon screenshot interface, the countdown and the
-  region selector start together; the chosen area is captured when the countdown ends
-  (or immediately after selection if the countdown has already ended). The selected
-  region is outlined with the same thin frame as on X11 while the countdown runs, and a
-  delayed window capture outlines the focused window and follows focus changes. With the
+- **Delay** on Wayland: with the Cinnamon screenshot interface, the region selector
+  opens first and the countdown starts once an area is chosen; that area is captured
+  live when the countdown ends, outlined by the same thin frame as on X11. A delayed
+  window capture outlines the focused window and follows focus changes. With the
   desktop portal, the chooser captures when you finish selecting, so ScreenCap runs the
   countdown before opening it. Screen and window captures count down before capturing.
 
@@ -190,6 +189,7 @@ src/ScreenCap.Core/    settings, hotkey parsing, selection geometry, cropping, f
 src/ScreenCap.App/     Avalonia UI, preview, annotation editor/renderer/exporter, PNG save,
                        clipboard, countdown, region overlay, system tray icon and menu
 tests/                 unit tests, X11 integration tests and opt-in portal integration tests
+docs/                  behavior specs, including delayed capture sequencing
 ```
 
 Capture flow on X11:
