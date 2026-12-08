@@ -1,9 +1,5 @@
 # Release checklist
 
-This checkout is prepared for the first public release but **nothing has been
-pushed**. There is no git remote configured. Review the README and screenshots,
-then use this checklist when you are ready to publish.
-
 ## 1. Review the release
 
 - [ ] Read [README.md](../README.md) and check that the screenshots in
