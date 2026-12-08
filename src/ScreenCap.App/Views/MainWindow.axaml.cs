@@ -497,8 +497,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Wayland capture: the desktop's portal dialog selects areas/windows, so
-    /// the countdown runs first and the result is used as-is.
+    /// Wayland capture. With the Cinnamon capture override, the region selector
+    /// opens first, the countdown then runs, and the selected area is captured
+    /// when it ends. The portal path runs the countdown before the chooser
+    /// because the portal captures when the user finishes selecting.
     /// </summary>
     private async Task<CaptureFrame?> CaptureThroughDesktopAsync(CaptureMode mode, int delaySeconds)
     {
@@ -507,6 +509,26 @@ public partial class MainWindow : Window
         // Give the compositor time to finish hiding ScreenCap before the portal
         // takes its snapshot or opens its dialog.
         await Task.Delay(150);
+
+        if (mode == CaptureMode.Region &&
+            desktop is PortalCaptureBackend { SupportsDeferredRegionSelection: true } portalBackend)
+        {
+            // Show the region selector first. The countdown runs after the
+            // selection, and the chosen area is captured live when it ends.
+            var selection = await portalBackend.SelectRegionAsync();
+            if (selection is null)
+            {
+                return null;
+            }
+
+            if (!await RunCountdownAsync(delaySeconds))
+            {
+                return null;
+            }
+
+            await Task.Delay(150);
+            return await portalBackend.CaptureSelectedRegionAsync(selection.Value);
+        }
 
         if (!await RunCountdownAsync(delaySeconds))
         {

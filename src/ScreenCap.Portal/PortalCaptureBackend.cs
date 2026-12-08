@@ -65,6 +65,38 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
     public Task<CaptureFrame> CaptureFullScreenAsync(CancellationToken cancellationToken = default) =>
         _screenshots.CaptureFullScreenAsync(cancellationToken);
 
+    /// <summary>
+    /// True when region capture is split into "select now" and "capture the
+    /// selected area later" (the Cinnamon path). This lets the app show the
+    /// selector immediately, run the countdown afterwards, and capture the
+    /// chosen area live when the timer ends.
+    /// </summary>
+    public bool SupportsDeferredRegionSelection =>
+        _regionCaptureMode == WaylandCaptureMode.Cinnamon;
+
+    /// <summary>
+    /// Shows the region selector and returns the chosen area, or null when the
+    /// user cancels. Only valid when
+    /// <see cref="SupportsDeferredRegionSelection"/> is true.
+    /// </summary>
+    public async Task<ScreenRect?> SelectRegionAsync(CancellationToken cancellationToken = default)
+    {
+        var cinnamon = await GetCinnamonAsync(cancellationToken).ConfigureAwait(false);
+        return await cinnamon.SelectAreaAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Captures a previously selected screen area. Only valid when
+    /// <see cref="SupportsDeferredRegionSelection"/> is true.
+    /// </summary>
+    public async Task<CaptureFrame> CaptureSelectedRegionAsync(
+        ScreenRect area,
+        CancellationToken cancellationToken = default)
+    {
+        var cinnamon = await GetCinnamonAsync(cancellationToken).ConfigureAwait(false);
+        return await cinnamon.CaptureAreaAsync(area, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<CaptureFrame?> CaptureAreaAsync(CancellationToken cancellationToken = default)
     {
         if (_regionCaptureMode == WaylandCaptureMode.Cinnamon)

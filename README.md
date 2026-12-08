@@ -131,6 +131,11 @@ On **Wayland** the differences are:
   xdg-desktop-portal-xapp 1.1.3): region capture opens Cinnamon's own selector and window
   capture takes the focused window. The option only affects region/window on Wayland;
   full-screen capture always uses the portal.
+- **Delay** on Wayland: with the Cinnamon screenshot interface, the region selector
+  opens immediately, the countdown runs after you select, and the chosen area is
+  captured when the timer ends. With the desktop portal, the chooser captures when you
+  finish selecting, so ScreenCap runs the countdown before opening it. Screen and window
+  captures count down before capturing.
 
 The app must remain running for the global hotkey and the clipboard selection to
 work. When **Close and minimize to the tray** is enabled (the default), closing or

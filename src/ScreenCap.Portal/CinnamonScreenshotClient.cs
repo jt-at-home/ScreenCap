@@ -93,10 +93,10 @@ internal sealed class CinnamonScreenshotClient : IDisposable
     }
 
     /// <summary>
-    /// Shows Cinnamon's area selector, then captures the selected rectangle.
-    /// Returns null when the user cancels.
+    /// Shows Cinnamon's area selector and returns the chosen rectangle, or
+    /// null when the user cancels.
     /// </summary>
-    public async Task<CaptureFrame?> CaptureAreaAsync(CancellationToken cancellationToken = default)
+    public async Task<ScreenRect?> SelectAreaAsync(CancellationToken cancellationToken = default)
     {
         (int X, int Y, int Width, int Height) selection;
         try
@@ -125,7 +125,20 @@ internal sealed class CinnamonScreenshotClient : IDisposable
             return null;
         }
 
+        return new ScreenRect(selection.X, selection.Y, selection.Width, selection.Height);
+    }
+
+    /// <summary>
+    /// Captures a screen rectangle using Cinnamon's screenshot interface. The
+    /// caller can run the countdown first, so the area is captured live at the
+    /// end of the delay.
+    /// </summary>
+    public async Task<CaptureFrame> CaptureAreaAsync(
+        ScreenRect area,
+        CancellationToken cancellationToken = default)
+    {
         var path = CreateTemporaryPath();
+        using var timeout = CreateCaptureTimeout(cancellationToken);
         try
         {
             var result = await CallAsync(
@@ -136,22 +149,42 @@ internal sealed class CinnamonScreenshotClient : IDisposable
                 signature: "iiiibs",
                 writeArguments: (ref MessageWriter writer) =>
                 {
-                    writer.WriteInt32(selection.X);
-                    writer.WriteInt32(selection.Y);
-                    writer.WriteInt32(selection.Width);
-                    writer.WriteInt32(selection.Height);
+                    writer.WriteInt32(area.X);
+                    writer.WriteInt32(area.Y);
+                    writer.WriteInt32(area.Width);
+                    writer.WriteInt32(area.Height);
                     writer.WriteBool(false);
                     writer.WriteString(path);
                 },
                 reader: ReadFileResult,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+                cancellationToken: timeout.Token).ConfigureAwait(false);
 
             return ReadCapturedFile(result, path);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new PortalException(
+                PortalErrorCode.Failed,
+                "Cinnamon did not return the screenshot in time.");
         }
         finally
         {
             TryDelete(path);
         }
+    }
+
+    /// <summary>
+    /// Selects an area and captures it immediately.
+    /// </summary>
+    public async Task<CaptureFrame?> CaptureAreaAsync(CancellationToken cancellationToken = default)
+    {
+        var selection = await SelectAreaAsync(cancellationToken).ConfigureAwait(false);
+        if (selection is null)
+        {
+            return null;
+        }
+
+        return await CaptureAreaAsync(selection.Value, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -162,6 +195,7 @@ internal sealed class CinnamonScreenshotClient : IDisposable
     public async Task<CaptureFrame?> CaptureActiveWindowAsync(CancellationToken cancellationToken = default)
     {
         var path = CreateTemporaryPath();
+        using var timeout = CreateCaptureTimeout(cancellationToken);
         try
         {
             var result = await CallAsync(
@@ -178,9 +212,15 @@ internal sealed class CinnamonScreenshotClient : IDisposable
                     writer.WriteString(path);
                 },
                 reader: ReadFileResult,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+                cancellationToken: timeout.Token).ConfigureAwait(false);
 
             return ReadCapturedFile(result, path);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new PortalException(
+                PortalErrorCode.Failed,
+                "Cinnamon did not return the screenshot in time.");
         }
         finally
         {
@@ -321,6 +361,13 @@ internal sealed class CinnamonScreenshotClient : IDisposable
             "org.freedesktop.DBus.Error.NameHasNoOwner" or
             "org.freedesktop.DBus.Error.UnknownInterface" or
             "org.freedesktop.DBus.Error.UnknownMethod";
+
+    private static CancellationTokenSource CreateCaptureTimeout(CancellationToken cancellationToken)
+    {
+        var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        return timeout;
+    }
 
     private static string CreateTemporaryPath()
     {
