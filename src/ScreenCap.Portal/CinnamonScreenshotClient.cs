@@ -16,6 +16,14 @@ internal sealed class CinnamonScreenshotClient : IDisposable
     private const string BusServiceName = "org.freedesktop.DBus";
     private const string BusObjectPath = "/org/freedesktop/DBus";
     private const string BusInterfaceName = "org.freedesktop.DBus";
+    private const string CinnamonServiceName = "org.Cinnamon";
+    private const string CinnamonObjectPath = "/org/Cinnamon";
+    private const string CinnamonInterfaceName = "org.Cinnamon";
+
+    private const string FocusedWindowRectScript =
+        "var w = global.display.focus_window; " +
+        "w ? (function(){ var r = w.get_frame_rect(); " +
+        "return r.x + \",\" + r.y + \",\" + r.width + \",\" + r.height; })() : \"\"";
 
     private delegate void ShellArgumentsWriter(ref MessageWriter writer);
 
@@ -185,6 +193,72 @@ internal sealed class CinnamonScreenshotClient : IDisposable
         }
 
         return await CaptureAreaAsync(selection.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Returns the focused window's frame rectangle, used to outline the target
+    /// window during a delayed capture. Returns null when Cinnamon cannot
+    /// provide it (Eval disabled, no focused window, ...).
+    /// </summary>
+    public async Task<ScreenRect?> GetFocusedWindowRectAsync(CancellationToken cancellationToken = default)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+        try
+        {
+            var result = await CallAsync(
+                destination: CinnamonServiceName,
+                path: CinnamonObjectPath,
+                interfaceName: CinnamonInterfaceName,
+                member: "Eval",
+                signature: "s",
+                writeArguments: (ref MessageWriter writer) =>
+                    writer.WriteString(FocusedWindowRectScript),
+                reader: static (Message message, object? _) =>
+                {
+                    var reader = message.GetBodyReader();
+                    return (Success: reader.ReadBool(), Result: reader.ReadString());
+                },
+                cancellationToken: timeout.Token).ConfigureAwait(false);
+
+            return result.Success ? ParseWindowRect(result.Result) : null;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (PortalException)
+        {
+            return null;
+        }
+    }
+
+    private static ScreenRect? ParseWindowRect(string text)
+    {
+        text = text.Trim();
+        if (text.Length >= 2 && text[0] == '"' && text[^1] == '"')
+        {
+            text = text[1..^1];
+        }
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        var parts = text.Split(',');
+        if (parts.Length != 4 ||
+            !int.TryParse(parts[0], out var x) ||
+            !int.TryParse(parts[1], out var y) ||
+            !int.TryParse(parts[2], out var width) ||
+            !int.TryParse(parts[3], out var height) ||
+            width <= 0 ||
+            height <= 0)
+        {
+            return null;
+        }
+
+        return new ScreenRect(x, y, width, height);
     }
 
     /// <summary>

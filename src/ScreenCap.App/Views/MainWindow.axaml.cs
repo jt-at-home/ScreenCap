@@ -531,13 +531,53 @@ public partial class MainWindow : Window
                 return null;
             }
 
-            if (!await countdownTask)
+            SelectionFrame? selectionFrame = null;
+            try
+            {
+                // Outline the chosen area while the countdown finishes, as the
+                // X11 selection frame does.
+                if (!countdownTask.IsCompleted)
+                {
+                    selectionFrame = new SelectionFrame(
+                        selection.Value,
+                        Screens.Primary?.Scaling ?? 1.0);
+                    selectionFrame.Show();
+                }
+
+                if (!await countdownTask)
+                {
+                    return null;
+                }
+
+                selectionFrame?.Hide();
+                await Task.Delay(150);
+                return await portalBackend.CaptureSelectedRegionAsync(selection.Value);
+            }
+            finally
+            {
+                selectionFrame?.Dispose();
+            }
+        }
+
+        if (mode == CaptureMode.ActiveWindow &&
+            delaySeconds > 0 &&
+            desktop is PortalCaptureBackend { SupportsWindowOutline: true } windowBackend)
+        {
+            // Follow the focused window during the countdown and outline it, as
+            // the X11 active-window tracker does.
+            using var tracker = new ActiveWindowFrameTracker(
+                () => windowBackend.GetFocusedWindowRectAsync(),
+                Screens.Primary?.Scaling ?? 1.0);
+            tracker.Start();
+
+            if (!await RunCountdownAsync(delaySeconds, activateForKeyboard: false))
             {
                 return null;
             }
 
+            tracker.Stop();
             await Task.Delay(150);
-            return await portalBackend.CaptureSelectedRegionAsync(selection.Value);
+            return await desktop.CaptureActiveWindowAsync();
         }
 
         if (!await RunCountdownAsync(delaySeconds))

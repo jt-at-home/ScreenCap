@@ -11,7 +11,7 @@ namespace ScreenCap.App.Services;
 /// </summary>
 public sealed class ActiveWindowFrameTracker : IDisposable
 {
-    private readonly IX11CaptureBackend _engine;
+    private readonly Func<Task<ScreenRect?>> _getBounds;
     private readonly double _renderScaling;
     private readonly DispatcherTimer _timer;
 
@@ -21,8 +21,13 @@ public sealed class ActiveWindowFrameTracker : IDisposable
     private bool _disposed;
 
     public ActiveWindowFrameTracker(IX11CaptureBackend engine, double renderScaling)
+        : this(async () => (ScreenRect?)await engine.GetActiveWindowBoundsAsync(), renderScaling)
     {
-        _engine = engine;
+    }
+
+    public ActiveWindowFrameTracker(Func<Task<ScreenRect?>> getBounds, double renderScaling)
+    {
+        _getBounds = getBounds ?? throw new ArgumentNullException(nameof(getBounds));
         _renderScaling = renderScaling > 0 ? renderScaling : 1.0;
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         _timer.Tick += OnTimerTick;
@@ -64,7 +69,7 @@ public sealed class ActiveWindowFrameTracker : IDisposable
         ScreenRect? bounds = null;
         try
         {
-            bounds = await _engine.GetActiveWindowBoundsAsync();
+            bounds = await _getBounds();
         }
         catch (Exception)
         {

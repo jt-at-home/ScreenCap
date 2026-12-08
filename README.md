@@ -133,9 +133,11 @@ On **Wayland** the differences are:
   full-screen capture always uses the portal.
 - **Delay** on Wayland: with the Cinnamon screenshot interface, the countdown and the
   region selector start together; the chosen area is captured when the countdown ends
-  (or immediately after selection if the countdown has already ended). With the desktop
-  portal, the chooser captures when you finish selecting, so ScreenCap runs the countdown
-  before opening it. Screen and window captures count down before capturing.
+  (or immediately after selection if the countdown has already ended). The selected
+  region is outlined with the same thin frame as on X11 while the countdown runs, and a
+  delayed window capture outlines the focused window and follows focus changes. With the
+  desktop portal, the chooser captures when you finish selecting, so ScreenCap runs the
+  countdown before opening it. Screen and window captures count down before capturing.
 
 The app must remain running for the global hotkey and the clipboard selection to
 work. When **Close and minimize to the tray** is enabled (the default), closing or

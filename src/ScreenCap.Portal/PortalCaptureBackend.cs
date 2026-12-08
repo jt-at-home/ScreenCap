@@ -75,6 +75,25 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
         _regionCaptureMode == WaylandCaptureMode.Cinnamon;
 
     /// <summary>
+    /// True when the focused window's rectangle can be queried for the
+    /// countdown outline (the Cinnamon path).
+    /// </summary>
+    public bool SupportsWindowOutline =>
+        _regionCaptureMode == WaylandCaptureMode.Cinnamon &&
+        CinnamonScreenshotClient.IsCinnamonSession;
+
+    /// <summary>
+    /// The focused window's screen rectangle, or null when Cinnamon cannot
+    /// provide it. Only used for the countdown outline; the capture itself does
+    /// not need it.
+    /// </summary>
+    public async Task<ScreenRect?> GetFocusedWindowRectAsync(CancellationToken cancellationToken = default)
+    {
+        var cinnamon = await GetCinnamonAsync(cancellationToken).ConfigureAwait(false);
+        return await cinnamon.GetFocusedWindowRectAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Shows the region selector and returns the chosen area, or null when the
     /// user cancels. Only valid when
     /// <see cref="SupportsDeferredRegionSelection"/> is true.
