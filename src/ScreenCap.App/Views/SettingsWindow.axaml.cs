@@ -20,6 +20,7 @@ public partial class SettingsWindow : Window
         DelayCombo.SelectedIndex = DelayToIndex(_working.DelaySeconds);
         AutoSaveCheck.IsChecked = _working.AutoSave;
         MinimizeToTrayCheck.IsChecked = _working.MinimizeToTray;
+        VersionText.Text = $"ScreenCap {AppVersion.Display}";
     }
 
     private async void OnBrowseClick(object? sender, RoutedEventArgs e)

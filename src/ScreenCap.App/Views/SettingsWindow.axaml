@@ -63,13 +63,19 @@
       </StackPanel>
     </ScrollViewer>
 
-    <StackPanel Grid.Row="2"
-                Orientation="Horizontal"
-                HorizontalAlignment="Right"
-                Spacing="8"
-                Margin="0,18,0,0">
-      <Button Content="Cancel" Click="OnCancelClick" />
-      <Button Content="Save" Click="OnSaveClick" Classes="accent" />
-    </StackPanel>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,18,0,0">
+      <TextBlock Name="VersionText"
+                 Grid.Column="0"
+                 VerticalAlignment="Center"
+                 Foreground="#6F7888"
+                 FontSize="12" />
+      <StackPanel Grid.Column="1"
+                  Orientation="Horizontal"
+                  HorizontalAlignment="Right"
+                  Spacing="8">
+        <Button Content="Cancel" Click="OnCancelClick" />
+        <Button Content="Save" Click="OnSaveClick" Classes="accent" />
+      </StackPanel>
+    </Grid>
   </Grid>
 </Window>

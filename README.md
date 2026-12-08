@@ -116,7 +116,8 @@ to work.
 | Annotation size | 3 |
 
 Settings are stored at `$XDG_CONFIG_HOME/ScreenCap/settings.json` (or
-`~/.config/ScreenCap/settings.json`). Hotkey syntax uses `Ctrl`, `Alt`, `Shift`
+`~/.config/ScreenCap/settings.json`). The Settings footer shows the version of
+the running build. Hotkey syntax uses `Ctrl`, `Alt`, `Shift`
 and `Super` plus one key, for example `Ctrl+Shift+S`, `Super+Print` or `Alt+F5`.
 `PrintScreen` is accepted as an alias for `Print`; some desktops reserve it, in
 which case ScreenCap reports a conflict instead of silently failing.

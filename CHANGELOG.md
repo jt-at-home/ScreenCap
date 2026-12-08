@@ -16,7 +16,7 @@ First public release.
   before the countdown begins.
 - Configurable global hotkey and optional system-tray mode.
 - Single-instance enforcement: relaunching restores the running window.
-- Persistent settings.
+- Persistent settings, with the running version shown in the Settings dialog.
 - Self-contained x86_64 AppImage build and release automation.
 
 [1.0.0]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.0.0
