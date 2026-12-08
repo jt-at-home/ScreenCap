@@ -7,9 +7,9 @@ rules must be preserved when the Wayland paths are revisited.
 Implementation status at the time of writing:
 
 - **X11** — implemented and manually verified for screen, region, and active-window
-  captures.
+  captures; present on `main` and on `feature/wayland-support`.
 - **Wayland / Cinnamon screenshot interface (deferred selection)** — implemented with
-  the same region sequence as X11.
+  the same region sequence on `feature/wayland-support`.
 - **Wayland / desktop portal (one-shot chooser)** — constrained by the portal API; the
   countdown has to run before the chooser. See
   [The portal constraint](#the-portal-constraint) before changing it.
