@@ -81,6 +81,10 @@ install -m 0644 packaging/screencap.png "$APPDIR/screencap.png"
 install -m 0644 packaging/screencap.desktop "$APPDIR/usr/share/applications/screencap.desktop"
 install -m 0644 packaging/screencap.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/screencap.png"
 
+if [ -f LICENSE ]; then
+    install -D -m 0644 LICENSE "$APPDIR/usr/share/licenses/screencap/LICENSE"
+fi
+
 # NuGet restores some assemblies with restrictive or executable modes. Only the
 # apphost and native libraries need to be executable; everything else is data.
 find "$APPDIR/usr/lib/screencap" -type f ! -name '*.so' ! -name 'ScreenCap' -exec chmod 0644 {} +
@@ -163,7 +167,11 @@ ARCH="$ARCH" VERSION="$VERSION" \
 
 chmod +x "$OUTPUT"
 
+SHA256=$(sha256sum "$OUTPUT" | cut -d' ' -f1)
+printf '%s  %s\n' "$SHA256" "$(basename "$OUTPUT")" > "$OUTPUT.sha256"
+
 echo
-echo "Built: $OUTPUT"
-echo "Size:  $(du -h "$OUTPUT" | cut -f1)"
-echo "SHA256: $(sha256sum "$OUTPUT" | cut -d' ' -f1)"
+echo "Built:    $OUTPUT"
+echo "Checksum: $OUTPUT.sha256"
+echo "Size:     $(du -h "$OUTPUT" | cut -f1)"
+echo "SHA256:   $SHA256"

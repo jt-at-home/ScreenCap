@@ -1,141 +1,109 @@
-# ScreenCap
+<div align="center">
+  <img src="packaging/screencap.png" width="88" alt="ScreenCap icon">
+  <h1>ScreenCap</h1>
+  <p><strong>Capture, annotate and share screenshots on Linux — without leaving the app.</strong></p>
+  <p>
+    <a href="https://github.com/jt-at-home/ScreenCap/releases/latest"><img src="https://img.shields.io/github/v/release/jt-at-home/ScreenCap?style=flat-square&label=release" alt="Latest release"></a>
+    <a href="https://github.com/jt-at-home/ScreenCap/actions/workflows/ci.yml"><img src="https://github.com/jt-at-home/ScreenCap/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
+    <img src="https://img.shields.io/badge/platform-Linux%20%2F%20X11-2ea44f?style=flat-square" alt="Linux / X11">
+  </p>
+</div>
 
-A custom Linux screen-capture desktop tool written entirely in **C# / .NET 10**, with an
-Avalonia desktop UI and direct X11 capture through `libX11.so.6` P/Invoke.
+ScreenCap is a native Linux screenshot tool written in **C# / .NET 10** with
+**Avalonia**. It captures directly through X11 (`XGetImage`) — no external
+screenshot utility — and puts capture, annotation, save and copy in one window.
 
-No external screenshot utility is used: `XGetImage` is called directly and the resulting
-XImage is converted to BGRA in managed code.
+![ScreenCap with a captured image and annotations](docs/screenshots/main-window.png)
+
+## Download
+
+The AppImage is self-contained: it bundles the .NET runtime and needs no
+installer. Grab the latest from
+**[Releases](https://github.com/jt-at-home/ScreenCap/releases/latest)**.
+
+```bash
+chmod +x ScreenCap-1.0.0-x86_64.AppImage
+./ScreenCap-1.0.0-x86_64.AppImage
+```
+
+Each release also publishes a `.sha256` checksum:
+
+```bash
+sha256sum -c ScreenCap-1.0.0-x86_64.AppImage.sha256
+```
+
+**Requirements:** an **X11** session and the X11 client library `libX11.so.6`
+(Debian/Ubuntu/Mint: `libx11-6`). Wayland is not supported in 1.0.0. If FUSE is
+unavailable, run the AppImage with `--appimage-extract-and-run`.
 
 ## Features
 
-- Capture the whole X11 screen (all monitors in the virtual root)
-- Drag-to-select a region over a frozen screenshot
-- Capture the active window area
-- Optional 3/5/10-second countdown
-- Preview, PNG **Save**, **Save As**, and image **Copy** to the X11 clipboard
-- **Clear capture** button beside the delay dropdown to discard the current image
-- Annotation editor: boxes, ellipses/circles, lines, arrows, and text
-- Five annotation colors: red, blue, green, white, black
-- Annotation size selector (1–5) for line thickness and text size
-- Arrowheads scale with the arrow's line thickness
-- Undo and clear annotations; annotations are flattened into saved/copied images
-- Configurable global hotkey (default `Ctrl+Shift+S`)
-- Optional system tray mode that keeps the app and hotkey running after the
-  window is closed or minimized
-- Single-instance: launching ScreenCap again (including from the menu) asks the
-  running instance to show its window and then exits
-- Persistent settings
+- **Three capture modes** — full screen (all monitors), drag-selected region,
+  active window.
+- **Region capture that waits for you** — the screen freezes for a precise
+  selection; with a delay set, the countdown starts *after* you release the
+  mouse, so menus and hover states can be included.
+- **Annotation editor** — boxes, ellipses, lines, arrows and text; five colors;
+  five sizes; arrowheads scale with the line; undo and clear.
+- **Save or copy** — timestamped PNGs, **Save As**, optional auto-save and
+  clipboard copy. Annotations are flattened into the output at full capture
+  resolution.
+- **Tray mode and a global hotkey** — default `Ctrl+Shift+S`; closing or
+  minimizing the window keeps ScreenCap and its hotkey alive in the tray.
+- **Single instance** — launching again restores the running window instead of
+  starting another copy.
+- **Persistent settings** — save folder, hotkey and action, delay, auto-save and
+  tray behavior.
 
-## Requirements
+## Screenshots
 
-- Linux with an **X11** session. Wayland is not supported in this version.
-- Building from source needs the .NET 10 SDK, or the .NET 11 SDK with the pinned
-  `global.json`. The AppImage bundles the runtime and needs no SDK.
-- The X11 client runtime library `libX11.so.6` (Debian/Ubuntu/Mint package `libx11-6`).
-- Avalonia runs on X11 through its desktop backend.
+### Select first, wait second
 
-## Build and run
+![Region selection overlay](docs/screenshots/region-selection.png)
 
-```bash
-./scripts/build.sh
-./scripts/run.sh
-```
+The desktop is frozen for a precise region selection. With a delay configured,
+the countdown begins after you release the mouse, and the pixels are taken from
+the live screen when it ends.
 
-`build.sh` restores, builds Release, and runs all tests. `run.sh` starts the app with
-`dotnet run`.
+### Make it yours
 
-To produce a publish folder:
+![Settings window](docs/screenshots/settings.png)
 
-```bash
-./scripts/publish.sh
-# artifacts/publish/linux-x64/
-```
+Save folder, global hotkey and action, default delay, auto-save and tray
+behavior.
 
-Run the published executable with the X11 display available:
+## Using ScreenCap
 
-```bash
-./artifacts/publish/linux-x64/ScreenCap
-```
+- **Capture screen** — the whole virtual X11 screen, across monitors.
+- **Capture region** — freezes the screen, opens a full-screen selector, and
+  crops the selected rectangle. Drag in any direction; `Enter` accepts, `Esc`
+  cancels. With a delay, the countdown starts after selection.
+- **Capture window** — captures the focused window's visible screen area. From
+  the button, ScreenCap hides itself and waits briefly for focus to return;
+  with a delay, the active window is resolved after the countdown. The capture
+  includes the client area plus the visible WM frame, excluding invisible
+  resize/shadow margins.
+- **Annotate** — choose **Box**, **Ellipse**, **Line**, **Arrow** or **Text**, a
+  color and a **Size** (1–5), then draw over the preview. Hold **Shift** while
+  dragging Box/Ellipse to constrain to a square/circle. For text, `Enter`
+  commits, `Esc` cancels, and clicking elsewhere commits non-empty text.
+  `Ctrl+Z` or **Undo** removes the last annotation; **Clear** removes all.
+- **Save / Save As / Copy** — writes a PNG or puts the image on the X11
+  clipboard. Annotations are included. **Auto-save** writes the raw capture when
+  it is taken; press **Save** after annotating to write the annotated image.
+- **Clear capture** — discards the preview and annotations without touching
+  saved files or the clipboard.
+- **Tray** — with **Close and minimize to the tray** enabled (the default),
+  closing or minimizing hides the window. Use the tray menu to reopen, start a
+  capture, open Settings, or exit. If no tray is available, closing exits.
+- **Single instance** — starting ScreenCap again (from the menu, the AppImage or
+  the command line) activates the existing window and exits the new process.
 
-### AppImage
+The app must stay running for the global hotkey and the X11 clipboard selection
+to work.
 
-`build-appimage.sh` publishes a **self-contained** linux-x86_64 build (the .NET
-runtime is bundled) and wraps it in an AppImage:
-
-```bash
-./scripts/build-appimage.sh
-# dist/ScreenCap-1.0.0-x86_64.AppImage
-```
-
-The script requires `curl` and `mksquashfs` (package `squashfs-tools`). It downloads
-`appimagetool` into `.build/tools/` on first use; set `APPIMAGETOOL=/path/to/appimagetool`
-to use an existing copy. The AppImage itself includes:
-
-- `usr/lib/screencap/` — the published application and bundled runtime
-- a desktop entry and a 256×256 icon for desktop integration
-- an `AppRun` launcher
-
-Make it executable and run it:
-
-```bash
-chmod +x dist/ScreenCap-1.0.0-x86_64.AppImage
-./dist/ScreenCap-1.0.0-x86_64.AppImage
-```
-
-If FUSE is unavailable, run it with `--appimage-extract-and-run`.
-
-The desktop entry sets `SingleMainWindow=true` (plus the older
-`X-GNOME-SingleWindow=true` alias), so desktop environments that support the hint
-activate the already-running ScreenCap window instead of starting a second instance.
-ScreenCap also enforces this itself: a later launch connects to the running instance
-over a per-user Unix socket, asks it to restore its window, and exits. This covers
-launches that bypass the desktop entry, such as starting the AppImage directly.
-
-## Using the app
-
-- **Capture screen** — captures the complete virtual X11 screen.
-- **Capture region** — freezes the screen, opens a full-screen selector, and crops the
-  selected rectangle. Drag in any direction. `Enter` accepts; `Esc` cancels.
-- **Capture window** — captures the focused window's visible screen area. The global
-  hotkey is the most reliable way to use this: focus the target, then press the hotkey.
-  When started from the button, ScreenCap hides itself and waits briefly for focus to
-  return to the previous window. With a delay, the active window is resolved **after**
-  the countdown, so you can change focus while it runs. The capture uses the client
-  window plus its visible WM frame extents, excluding the WM's invisible resize/shadow
-  margin.
-- **Delay** — for screen and window captures, shows a countdown before capture.
-  For region captures, the full-screen selector opens immediately with no timer. Once
-  you finish selecting and release the mouse, the selector closes, a thin selection
-  frame remains around the region, and the full countdown starts. That leaves the
-  desktop interactive, so you can right-click and open context menus before the
-  capture. At the end, ScreenCap captures the selected area from the **live screen**
-  — not the frozen image used for selecting. Timed screen and window captures show
-  the same thin frame around the screen or current active window; the window frame
-  follows focus changes and is hidden just before the capture. The full delayed-capture
-  contract and the Wayland acceptance checklist are in
-  [docs/capture-delay-behavior.md](docs/capture-delay-behavior.md).
-- **Annotate** — after a capture, the annotation toolbar appears above the preview.
-  Choose **Box**, **Ellipse**, **Line**, **Arrow**, or **Text**, pick a color, then draw
-  over the image. The **Size** selector (1–5) scales line thickness and text size for
-  new annotations. Hold **Shift** while dragging Box/Ellipse to constrain to a
-  square/circle. Text opens an inline editor: `Enter` commits, `Esc` cancels, and
-  clicking elsewhere commits non-empty text. **Undo** removes the last annotation;
-  **Clear** removes all. `Ctrl+Z` also undoes the last annotation.
-- **Clear capture** — discards the current preview and its annotations without
-  touching files already saved or the clipboard.
-- **Save** writes a PNG to the configured folder using a timestamped filename.
-  **Save as…** chooses another path. **Copy** places the image on the clipboard.
-  Annotations are flattened into the PNG/clipboard bitmap at full capture resolution.
-  Auto-save writes the raw capture when it is taken; after annotating, press Save to
-  write the annotated image.
-
-The app must remain running for the global hotkey and the X11 clipboard selection to
-work. When **Close and minimize to the tray** is enabled (the default), closing or
-minimizing the main window hides it instead of exiting. The tray menu can reopen the
-app, start a capture, open Settings, or exit. If the option is disabled — or the desktop
-does not provide a system tray — closing the window exits the app.
-
-## Defaults
+## Settings
 
 | Setting | Default |
 | --- | --- |
@@ -145,42 +113,69 @@ does not provide a system tray — closing the window exits the app.
 | Delay | No delay |
 | Auto-save | Off |
 | Minimize to tray | On |
-| Annotation size | 3 (medium) |
+| Annotation size | 3 |
 
-Settings are stored at:
+Settings are stored at `$XDG_CONFIG_HOME/ScreenCap/settings.json` (or
+`~/.config/ScreenCap/settings.json`). Hotkey syntax uses `Ctrl`, `Alt`, `Shift`
+and `Super` plus one key, for example `Ctrl+Shift+S`, `Super+Print` or `Alt+F5`.
+`PrintScreen` is accepted as an alias for `Print`; some desktops reserve it, in
+which case ScreenCap reports a conflict instead of silently failing.
 
-```text
-$XDG_CONFIG_HOME/ScreenCap/settings.json
-# or ~/.config/ScreenCap/settings.json
+## Build from source
+
+**Requirements:** Linux/X11, the .NET SDK pinned by `global.json` (`11.0.100`;
+the app targets .NET 10), and `libX11.so.6`.
+
+```bash
+./scripts/build.sh   # restore, build Release, run all tests
+./scripts/run.sh     # dotnet run
 ```
 
-Supported hotkey syntax uses `Ctrl`, `Alt`, `Shift`, and `Super` modifiers plus one key.
-Examples: `Ctrl+Shift+S`, `Super+Print`, `Alt+F5`. `PrintScreen` is accepted as an alias
-for `Print`; however, desktop environments often reserve it, so ScreenCap reports a
-conflict instead of silently failing.
+To produce a framework-dependent publish folder:
 
-## Architecture
-
-```text
-src/ScreenCap.X11/   Xlib P/Invoke, XImage-to-BGRA conversion, screen/window bounds,
-                     active-window lookup, global hotkey grab/poll
-src/ScreenCap.Core/  settings, hotkey parsing, selection geometry, cropping, file naming,
-                     annotation model and geometry
-src/ScreenCap.App/   Avalonia UI, preview, annotation editor/renderer/exporter, PNG save,
-                     clipboard, countdown, region overlay, system tray icon and menu
-tests/               unit tests and X11 integration tests
-docs/                behavior specs, including delayed capture sequencing
-packaging/           AppRun launcher, desktop entry and icon for the AppImage
-scripts/             build, run, publish and AppImage packaging scripts
+```bash
+./scripts/publish.sh
+# artifacts/publish/linux-x64/
 ```
+
+### AppImage
+
+```bash
+./scripts/build-appimage.sh
+# dist/ScreenCap-1.0.0-x86_64.AppImage
+```
+
+The script publishes a self-contained linux-x86_64 build, wraps it in an
+AppImage and requires `curl` and `mksquashfs` (`squashfs-tools`). It downloads
+`appimagetool` into `.build/tools/` on first use; set
+`APPIMAGETOOL=/path/to/appimagetool` to use an existing copy.
+
+## How it works
 
 Capture flow:
 
 1. The app hides itself and waits for the compositor to repaint.
-2. `X11CaptureEngine` opens an X display, clips the requested rectangle to the root,
-   calls `XGetImage`, converts the XImage to tightly packed BGRA, and destroys the image.
+2. `X11CaptureEngine` opens an X display, clips the requested rectangle to the
+   root, calls `XGetImage`, converts the XImage to tightly packed BGRA, and
+   destroys the image.
 3. The UI converts BGRA into an Avalonia `WriteableBitmap`.
 4. Save uses Avalonia's PNG encoder; Copy uses the Avalonia clipboard API.
+
+```text
+src/ScreenCap.X11/   Xlib P/Invoke, XImage conversion, screen/window bounds,
+                     active-window lookup, global hotkey grab/poll
+src/ScreenCap.Core/  settings, hotkey parsing, selection geometry, cropping,
+                     file naming, annotation model and geometry
+src/ScreenCap.App/   Avalonia UI, preview, annotation editor/renderer/exporter,
+                     PNG save, clipboard, countdown, region overlay, tray,
+                     single-instance guard
+packaging/           AppRun, desktop entry and icon for the AppImage
+tests/               unit tests and X11 integration tests
+docs/                behavior notes and the release checklist
+```
+
+The full delayed-capture contract is in
+[docs/capture-delay-behavior.md](docs/capture-delay-behavior.md).
 
 ## Tests
 
@@ -188,42 +183,40 @@ Capture flow:
 dotnet test tests/ScreenCap.Tests/ScreenCap.Tests.csproj
 ```
 
-The X11 integration tests are skipped automatically when `DISPLAY` is not set. They
-verify screen bounds, region capture, full-screen dimensions, and invalid-region errors.
-Unit tests cover pixel conversion (16/24/32 bpp, both byte orders), settings, hotkey
-parsing, selection geometry, cropping, filename collisions, and annotation geometry
-(rectangles, Shift constraints, arrowheads, clamping, and size thresholds).
+The suite covers pixel conversion (16/24/32 bpp, both byte orders), settings,
+hotkey parsing, selection geometry, cropping, filename collisions, and
+annotation geometry (rectangles, Shift constraints, arrowheads, clamping and
+size thresholds). X11 integration tests are skipped automatically when `DISPLAY`
+is unset.
 
 ## Known limitations
 
-- **X11 only.** Wayland requires an xdg-desktop-portal/PipeWire backend, which is not
-  implemented.
+- **X11 only.** Wayland requires an xdg-desktop-portal/PipeWire backend, which
+  is not implemented in 1.0.0.
 - **No cursor capture.** The pointer is not composited into screenshots.
-- **Active-window capture is a screen-area capture**, not isolated off-screen content.
-  Overlapping windows are part of the captured pixels.
-- A single X screen/Xinerama root is assumed. Multiple X screens are not supported.
-- Mixed per-monitor scaling is not modelled; X11 uses a global scale.
-- The clipboard image is owned by ScreenCap while it runs. Once the app exits, an X11
-  clipboard manager may or may not preserve it.
-- Tray support depends on the desktop environment. If no system tray is available,
-  ScreenCap reports it and closing the window exits.
-- Annotations cannot be selected, moved, resized, or deleted individually; use Undo or
-  Clear and redraw. There is no redo.
+- **Active-window capture is a screen-area capture**, not isolated off-screen
+  content. Overlapping windows are included.
+- A **single X screen/Xinerama root** is assumed; multiple X screens and mixed
+  per-monitor scaling are not modelled.
+- The clipboard image is owned by ScreenCap while it runs; an X11 clipboard
+  manager may or may not preserve it after exit.
+- Tray support depends on the desktop environment. If no tray is available,
+  closing the window exits.
+- Annotations cannot be selected, moved, resized or deleted individually; use
+  Undo/Clear and redraw. There is no redo.
 - Text annotations are single-line and cannot be edited after placement.
-- Annotations are flattened into the output image and are not saved as an editable
-  sidecar/project.
-- No scrolling capture, video/GIF capture, OCR, or upload.
+- Annotations are flattened into the output; there is no editable sidecar or
+  project file.
+- No scrolling capture, video/GIF capture, OCR or upload.
+- The AppImage is built for **x86_64** only.
 
-## Troubleshooting
+## License
 
-- **“libX11.so.6 was not found”** — install `libx11-6`.
-- **“Could not open the X11 display”** — run inside an X11 session; check `echo $DISPLAY`.
-- **Hotkey unavailable** — another application already grabs that combination. Choose a
-  different hotkey in Settings. `Ctrl+Shift+S` is a good default because many desktops
-  reserve `PrintScreen`.
-- **Save failed with read-only/permission errors** — choose a writable folder in Settings.
-  The current folder is shown in the status bar after saving.
-- **Closing does not exit** — enable/disable **Close and minimize to the tray** in
-  Settings. Use **Exit ScreenCap** from the tray menu to quit while tray mode is on.
-- **No tray icon** — your desktop panel may hide new status icons behind an overflow
-  menu, or may not support the StatusNotifier/XEmbed tray protocols.
+MIT — see [LICENSE](LICENSE).
+
+## Contributing
+
+Bug reports and pull requests are welcome. If you change capture timing or the
+delay behavior, read [docs/capture-delay-behavior.md](docs/capture-delay-behavior.md)
+first. Run `./scripts/build.sh` before opening a pull request. Maintainers can
+find the release steps in [docs/RELEASE.md](docs/RELEASE.md).

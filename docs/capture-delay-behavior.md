@@ -4,12 +4,12 @@ This is the reference for how the **Delay** setting must behave in every capture
 mode. It exists because the delay semantics were reworked on X11 and the same
 rules must be preserved when the Wayland paths are revisited.
 
-Implementation status at the time of writing:
+Implementation status for 1.0.0:
 
-- **`main` (X11)** — implemented and manually verified for screen, region, and
+- **X11** — implemented and manually verified for screen, region, and
   active-window captures.
-- **`feature/wayland-support`** — carries the same region sequence for the Wayland /
-  Cinnamon screenshot interface (deferred selection); not merged into `main` yet.
+- **Wayland** — not part of 1.0.0. The notes below describe the constraints for
+  future work.
 - **Wayland / desktop portal (one-shot chooser)** — constrained by the portal API; the
   countdown has to run before the chooser. See
   [The portal constraint](#the-portal-constraint) before changing it.
@@ -62,7 +62,7 @@ Rules that apply to every mode:
 | --- | --- | --- |
 | Capture orchestration | `MainWindow.StartCaptureAsync` in `src/ScreenCap.App/Views/MainWindow.axaml.cs` | Hides the app, dispatches by mode, restores the window in `finally`. |
 | X11 deferred region | `MainWindow.StartCaptureAsync`, `mode == CaptureMode.Region && delaySeconds > 0` | Freeze → select → outline → countdown → live capture. |
-| Wayland deferred region | `MainWindow.CaptureThroughDesktopAsync`, `SupportsDeferredRegionSelection` branch on `feature/wayland-support` | Select → outline → countdown → live capture. |
+| Wayland deferred region (future) | `MainWindow.CaptureThroughDesktopAsync`, `SupportsDeferredRegionSelection` | Select → outline → countdown → live capture. |
 | Region selector | `src/ScreenCap.App/Views/RegionOverlayWindow.axaml(.cs)` | Frozen-screenshot selector only. It has **no timer**; it returns a `ScreenRect?` and `Esc` returns `null`. |
 | Selection outline | `src/ScreenCap.App/Views/SelectionFrame.cs` | Four thin, non-activating, hit-test-invisible windows around the target. Keep the desktop interactive during the countdown. |
 | Countdown | `src/ScreenCap.App/Views/CountdownWindow.axaml.cs` | Runs the timer, supports Cancel, and returns `false` when cancelled. |
