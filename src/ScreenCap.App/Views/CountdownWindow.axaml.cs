@@ -13,14 +13,22 @@ public partial class CountdownWindow : Window
         InitializeComponent();
     }
 
-    public async Task<bool> RunAsync(int seconds, bool activateForKeyboard = true)
+    public async Task<bool> RunAsync(
+        int seconds,
+        bool activateForKeyboard = true,
+        CancellationToken cancellationToken = default)
     {
         if (seconds <= 0)
         {
             return true;
         }
 
-        _cancellation = new CancellationTokenSource();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        _cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         CancelButton.Content = activateForKeyboard ? "Cancel (Esc)" : "Cancel";
         Show();
 

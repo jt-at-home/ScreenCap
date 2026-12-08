@@ -513,15 +513,25 @@ public partial class MainWindow : Window
         if (mode == CaptureMode.Region &&
             desktop is PortalCaptureBackend { SupportsDeferredRegionSelection: true } portalBackend)
         {
-            // Show the region selector first. The countdown runs after the
-            // selection, and the chosen area is captured live when it ends.
+            // Start the countdown and the selector together, matching X11. If
+            // the selection finishes first, the countdown keeps running and the
+            // area is captured when it ends; if the countdown already ended, the
+            // area is captured as soon as the selection is released.
+            using var countdownCancellation = new CancellationTokenSource();
+            var countdownTask = RunCountdownAsync(
+                delaySeconds,
+                activateForKeyboard: false,
+                countdownCancellation.Token);
+
             var selection = await portalBackend.SelectRegionAsync();
             if (selection is null)
             {
+                countdownCancellation.Cancel();
+                await countdownTask;
                 return null;
             }
 
-            if (!await RunCountdownAsync(delaySeconds))
+            if (!await countdownTask)
             {
                 return null;
             }
@@ -562,7 +572,10 @@ public partial class MainWindow : Window
         return await completion;
     }
 
-    private async Task<bool> RunCountdownAsync(int seconds, bool activateForKeyboard = true)
+    private async Task<bool> RunCountdownAsync(
+        int seconds,
+        bool activateForKeyboard = true,
+        CancellationToken cancellationToken = default)
     {
         if (seconds <= 0)
         {
@@ -570,7 +583,7 @@ public partial class MainWindow : Window
         }
 
         var countdown = new CountdownWindow();
-        return await countdown.RunAsync(seconds, activateForKeyboard);
+        return await countdown.RunAsync(seconds, activateForKeyboard, cancellationToken);
     }
 
     private void SetPreview(CaptureFrame frame)
