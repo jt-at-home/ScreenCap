@@ -197,7 +197,8 @@ Capture flow on Wayland:
 dotnet test tests/ScreenCap.Tests/ScreenCap.Tests.csproj
 ```
 
-The X11 integration tests are skipped automatically when `DISPLAY` is not set. They
+The X11 integration tests are skipped automatically when `DISPLAY` is not set or the
+session is Wayland (XWayland's root window cannot be read with `XGetImage`). They
 verify screen bounds, region capture, full-screen dimensions, and invalid-region errors.
 Unit tests cover pixel conversion (16/24/32 bpp, both byte orders), settings, hotkey
 parsing, selection geometry, cropping, filename collisions, annotation geometry

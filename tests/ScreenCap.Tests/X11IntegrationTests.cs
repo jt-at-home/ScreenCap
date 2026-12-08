@@ -5,8 +5,17 @@ namespace ScreenCap.Tests;
 
 public sealed class X11IntegrationTests
 {
+    // Direct X11 capture is only meaningful in an X11 session. Under Wayland,
+    // DISPLAY points at XWayland, whose root window cannot be read with
+    // XGetImage; the portal is the capture path there.
     private static bool HasDisplay =>
-        OperatingSystem.IsLinux() && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DISPLAY"));
+        OperatingSystem.IsLinux() &&
+        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DISPLAY")) &&
+        !string.Equals(
+            Environment.GetEnvironmentVariable("XDG_SESSION_TYPE"),
+            "wayland",
+            StringComparison.OrdinalIgnoreCase) &&
+        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
 
     [Fact]
     public void Reads_screen_bounds()
