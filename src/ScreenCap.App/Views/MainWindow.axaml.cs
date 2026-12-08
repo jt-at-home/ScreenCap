@@ -62,6 +62,8 @@ public partial class MainWindow : Window
 
     private async void OnOpened(object? sender, EventArgs e)
     {
+        SingleInstanceGuard.Current?.SetActivationHandler(RestoreWindow);
+
         if (_initializing)
         {
             return;

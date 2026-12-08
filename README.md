@@ -22,6 +22,8 @@ XImage is converted to BGRA in managed code.
 - Configurable global hotkey (default `Ctrl+Shift+S`)
 - Optional system tray mode that keeps the app and hotkey running after the
   window is closed or minimized
+- Single-instance: launching ScreenCap again (including from the menu) asks the
+  running instance to show its window and then exits
 - Persistent settings
 
 ## Requirements
@@ -85,6 +87,9 @@ If FUSE is unavailable, run it with `--appimage-extract-and-run`.
 The desktop entry sets `SingleMainWindow=true` (plus the older
 `X-GNOME-SingleWindow=true` alias), so desktop environments that support the hint
 activate the already-running ScreenCap window instead of starting a second instance.
+ScreenCap also enforces this itself: a later launch connects to the running instance
+over a per-user Unix socket, asks it to restore its window, and exits. This covers
+launches that bypass the desktop entry, such as starting the AppImage directly.
 
 ## Using the app
 
