@@ -7,7 +7,7 @@ namespace ScreenCap.X11;
 /// Direct Xlib screen capture. Every public method opens its own display
 /// connection, which keeps the type safe to call from a background thread.
 /// </summary>
-public sealed class X11CaptureEngine
+public sealed class X11CaptureEngine : ICaptureBackend, IX11CaptureBackend
 {
     private static readonly IntPtr PointerRoot = new(1);
 
@@ -15,6 +15,22 @@ public sealed class X11CaptureEngine
     {
         X11Native.EnsureInitialized();
     }
+
+    public string DisplayName => "X11";
+
+    public Task<ScreenRect> GetScreenBoundsAsync(CancellationToken cancellationToken = default) =>
+        Task.Run(GetScreenBounds, cancellationToken);
+
+    public Task<CaptureFrame> CaptureFullScreenAsync(CancellationToken cancellationToken = default) =>
+        Task.Run(CaptureFullScreen, cancellationToken);
+
+    public Task<CaptureFrame> CaptureRegionAsync(
+        ScreenRect region,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(() => CaptureRegion(region), cancellationToken);
+
+    public Task<ScreenRect> GetActiveWindowBoundsAsync(CancellationToken cancellationToken = default) =>
+        Task.Run(GetActiveWindowBounds, cancellationToken);
 
     public ScreenRect GetScreenBounds()
     {

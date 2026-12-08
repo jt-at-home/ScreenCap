@@ -2,7 +2,8 @@ namespace ScreenCap.Core;
 
 /// <summary>
 /// A rectangle in physical screen pixels. The origin is the top-left of the
-/// X11 root window.
+/// captured surface (the X11 root window, or a frame returned by the desktop
+/// portal).
 /// </summary>
 public readonly record struct ScreenRect(int X, int Y, int Width, int Height)
 {

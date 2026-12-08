@@ -1,7 +1,6 @@
 using Avalonia.Threading;
 using ScreenCap.App.Views;
 using ScreenCap.Core;
-using ScreenCap.X11;
 
 namespace ScreenCap.App.Services;
 
@@ -12,7 +11,7 @@ namespace ScreenCap.App.Services;
 /// </summary>
 public sealed class ActiveWindowFrameTracker : IDisposable
 {
-    private readonly X11CaptureEngine _engine;
+    private readonly IX11CaptureBackend _engine;
     private readonly double _renderScaling;
     private readonly DispatcherTimer _timer;
 
@@ -21,7 +20,7 @@ public sealed class ActiveWindowFrameTracker : IDisposable
     private bool _polling;
     private bool _disposed;
 
-    public ActiveWindowFrameTracker(X11CaptureEngine engine, double renderScaling)
+    public ActiveWindowFrameTracker(IX11CaptureBackend engine, double renderScaling)
     {
         _engine = engine;
         _renderScaling = renderScaling > 0 ? renderScaling : 1.0;
@@ -65,7 +64,7 @@ public sealed class ActiveWindowFrameTracker : IDisposable
         ScreenRect? bounds = null;
         try
         {
-            bounds = await Task.Run(() => _engine.GetActiveWindowBounds());
+            bounds = await _engine.GetActiveWindowBoundsAsync();
         }
         catch (Exception)
         {

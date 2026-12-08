@@ -4,7 +4,11 @@ using ScreenCap.X11;
 
 namespace ScreenCap.App.Services;
 
-public sealed class HotkeyService : IDisposable
+/// <summary>
+/// Global X11 hotkey. Polls the grab on the UI dispatcher thread, which is also
+/// where <see cref="Pressed"/> is raised.
+/// </summary>
+public sealed class X11HotkeyService : IHotkeyService
 {
     private readonly X11Hotkey _hotkey;
     private readonly DispatcherTimer _timer;
@@ -12,7 +16,7 @@ public sealed class HotkeyService : IDisposable
     private DateTime _lastPressedUtc;
     private bool _disposed;
 
-    public HotkeyService()
+    public X11HotkeyService()
     {
         _hotkey = new X11Hotkey();
         _timer = new DispatcherTimer
@@ -26,14 +30,13 @@ public sealed class HotkeyService : IDisposable
 
     public HotkeySpec? Current => _current;
 
-    public bool TryRegister(string text, out string error)
+    public Task<HotkeyRegistrationResult> RegisterAsync(
+        string text,
+        CancellationToken cancellationToken = default)
     {
-        error = string.Empty;
-
-        if (!HotkeySpec.TryParse(text, out var spec, out var parseError))
+        if (!HotkeySpec.TryParse(text, out var spec, out var error))
         {
-            error = parseError;
-            return false;
+            return Task.FromResult(HotkeyRegistrationResult.Failed(error));
         }
 
         try
@@ -42,29 +45,30 @@ public sealed class HotkeyService : IDisposable
             _current = spec;
             _lastPressedUtc = DateTime.MinValue;
             _timer.Start();
-            return true;
+            return Task.FromResult(HotkeyRegistrationResult.Ok());
         }
         catch (X11Exception ex)
         {
-            error = ex.Message;
             _current = null;
             _timer.Stop();
-            return false;
+            return Task.FromResult(HotkeyRegistrationResult.Failed(ex.Message));
         }
     }
 
-    public bool TryChange(string text, out string error)
+    public async Task<HotkeyRegistrationResult> ChangeAsync(
+        string text,
+        CancellationToken cancellationToken = default)
     {
         var old = _current;
         if (old is not null && string.Equals(old.ToString(), text, StringComparison.OrdinalIgnoreCase))
         {
-            error = string.Empty;
-            return true;
+            return HotkeyRegistrationResult.Ok();
         }
 
-        if (TryRegister(text, out error))
+        var result = await RegisterAsync(text, cancellationToken);
+        if (result.Success)
         {
-            return true;
+            return result;
         }
 
         if (old is not null)
@@ -79,11 +83,12 @@ public sealed class HotkeyService : IDisposable
             {
                 _timer.Stop();
                 _current = null;
-                error += " The previous hotkey could not be restored: " + restoreError.Message;
+                return HotkeyRegistrationResult.Failed(
+                    result.Error + " The previous hotkey could not be restored: " + restoreError.Message);
             }
         }
 
-        return false;
+        return result;
     }
 
     public void Stop()

@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../ScreenCap.Core/ScreenCap.Core.csproj" />
+    <ProjectReference Include="../ScreenCap.Portal/ScreenCap.Portal.csproj" />
     <ProjectReference Include="../ScreenCap.X11/ScreenCap.X11.csproj" />
   </ItemGroup>
 </Project>

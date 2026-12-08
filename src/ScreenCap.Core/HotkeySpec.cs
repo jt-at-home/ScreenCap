@@ -143,6 +143,23 @@ public sealed record HotkeySpec(HotkeyModifiers Modifiers, string Key, string Ke
 
     public uint X11Modifiers => (uint)Modifiers;
 
+    /// <summary>
+    /// The hotkey in the XDG shortcuts trigger format used by the
+    /// GlobalShortcuts portal, for example "CTRL+SHIFT+s" or "LOGO+Print".
+    /// </summary>
+    public string ToXdgTrigger()
+    {
+        var builder = new StringBuilder();
+
+        if ((Modifiers & HotkeyModifiers.Control) != 0) builder.Append("CTRL+");
+        if ((Modifiers & HotkeyModifiers.Alt) != 0) builder.Append("ALT+");
+        if ((Modifiers & HotkeyModifiers.Shift) != 0) builder.Append("SHIFT+");
+        if ((Modifiers & HotkeyModifiers.Super) != 0) builder.Append("LOGO+");
+
+        builder.Append(KeysymName);
+        return builder.ToString();
+    }
+
     public override string ToString()
     {
         var builder = new StringBuilder();

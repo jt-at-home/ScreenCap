@@ -13,6 +13,7 @@ using ScreenCap.App.Annotations;
 using ScreenCap.App.Services;
 using ScreenCap.Core;
 using ScreenCap.Core.Annotations;
+using ScreenCap.Portal;
 using ScreenCap.X11;
 
 namespace ScreenCap.App.Views;
@@ -23,8 +24,10 @@ public partial class MainWindow : Window
     private AppSettings _settings;
     private readonly string? _startupWarning;
 
-    private X11CaptureEngine? _engine;
-    private HotkeyService? _hotkeyService;
+    private ICaptureBackend? _capture;
+    private IX11CaptureBackend? _direct;
+    private IDesktopCaptureBackend? _desktop;
+    private IHotkeyService? _hotkeyService;
     private TrayService? _trayService;
     private WriteableBitmap? _bitmap;
     private RenderTargetBitmap? _clipboardBitmap;
@@ -74,33 +77,59 @@ public partial class MainWindow : Window
 
     private async Task InitializeAsync()
     {
-        if (IsWaylandSession())
-        {
-            ShowFatal("ScreenCap currently requires an X11 session. Wayland capture is not supported yet.");
-            return;
-        }
-
         try
         {
-            var engine = await Task.Run(() => new X11CaptureEngine());
-            var bounds = await Task.Run(() => engine.GetScreenBounds());
-            _engine = engine;
+            var backend = await CaptureBackendFactory.CreateAsync();
+            _capture = backend;
+            _direct = backend as IX11CaptureBackend;
+            _desktop = backend as IDesktopCaptureBackend;
+
+            if (_direct is not null)
+            {
+                var bounds = await _direct.GetScreenBoundsAsync();
+                ScreenInfoText.Text = $"X11 display • {bounds.Width} × {bounds.Height} pixels";
+            }
+            else
+            {
+                var waylandSession =
+                    string.Equals(
+                        Environment.GetEnvironmentVariable("XDG_SESSION_TYPE"),
+                        "wayland",
+                        StringComparison.OrdinalIgnoreCase) ||
+                    !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
+
+                var prefix = waylandSession ? "Wayland" : "Portal";
+                ScreenInfoText.Text = backend is PortalCaptureBackend portal
+                    ? $"{prefix} • xdg-desktop-portal v{portal.PortalVersion}"
+                    : $"{prefix} • xdg-desktop-portal";
+            }
 
             try
             {
-                _hotkeyService = new HotkeyService();
-                _hotkeyService.Pressed += OnHotkeyPressed;
+                _hotkeyService = _desktop is not null
+                    ? new PortalHotkeyService()
+                    : new X11HotkeyService();
+                _hotkeyService.Pressed += () => Dispatcher.UIThread.Post(OnHotkeyPressed);
 
-                if (_hotkeyService.TryRegister(_settings.Hotkey, out var hotkeyError))
+                var hotkey = await _hotkeyService.RegisterAsync(_settings.Hotkey);
+                if (hotkey.Success)
                 {
                     UpdateHotkeyLabel();
                 }
                 else
                 {
-                    HotkeyStatusText.Text = "Hotkey unavailable";
+                    HotkeyStatusText.Text = hotkey.Unsupported
+                        ? "Hotkey unavailable on this desktop"
+                        : "Hotkey unavailable";
                     HotkeyStatusText.Foreground = Avalonia.Media.Brush.Parse("#E5A34A");
                     _trayService?.SetToolTip("ScreenCap");
-                    ShowError("The global hotkey could not be registered. " + hotkeyError);
+
+                    // A desktop without the GlobalShortcuts portal is a
+                    // limitation, not a configuration error.
+                    if (!hotkey.Unsupported)
+                    {
+                        ShowError("The global hotkey could not be registered. " + hotkey.Error);
+                    }
                 }
             }
             catch (Exception hotkeyException)
@@ -114,9 +143,18 @@ public partial class MainWindow : Window
             }
 
             _ready = true;
-            ScreenInfoText.Text = $"X11 display • {bounds.Width} × {bounds.Height} pixels";
             SetReadyState(true);
-            SetStatus("Ready. Capture a screen, region, or the active window.");
+
+            if (_desktop is not null)
+            {
+                ToolTip.SetTip(RegionButton, "Select an area in the desktop's screenshot dialog");
+                ToolTip.SetTip(WindowButton, "Capture a window using the desktop's screenshot dialog");
+                SetStatus("Ready. Region and window captures use the desktop's screenshot dialog.");
+            }
+            else
+            {
+                SetStatus("Ready. Capture a screen, region, or the active window.");
+            }
 
             if (!string.IsNullOrWhiteSpace(_startupWarning))
             {
@@ -260,7 +298,7 @@ public partial class MainWindow : Window
 
     private async Task StartCaptureAsync(CaptureMode mode)
     {
-        if (!_ready || _engine is null || _busy)
+        if (!_ready || _capture is null || _busy)
         {
             return;
         }
@@ -280,128 +318,144 @@ public partial class MainWindow : Window
 
             var delaySeconds = SelectedDelay;
             CaptureFrame frame;
-            if (mode == CaptureMode.ActiveWindow)
+            if (_desktop is not null)
             {
-                ActiveWindowFrameTracker? tracker = null;
-                if (delaySeconds > 0)
+                var captured = await CaptureThroughDesktopAsync(mode, delaySeconds);
+                if (captured is null)
                 {
-                    tracker = new ActiveWindowFrameTracker(
-                        _engine,
-                        Screens.Primary?.Scaling ?? 1.0);
-                    tracker.Start();
-                }
-
-                try
-                {
-                    // Resolve the active window after the countdown so the user can
-                    // change focus while the timer runs.
-                    if (!await RunCountdownAsync(delaySeconds, activateForKeyboard: false))
-                    {
-                        return;
-                    }
-
-                    if (tracker is not null)
-                    {
-                        tracker.Stop();
-                        tracker.Dispose();
-                        tracker = null;
-                    }
-
-                    await Task.Delay(150);
-                    frame = await Task.Run(() =>
-                    {
-                        var bounds = _engine.GetActiveWindowBounds();
-                        return _engine.CaptureRegion(bounds);
-                    });
-                }
-                finally
-                {
-                    tracker?.Dispose();
-                }
-            }
-            else if (mode == CaptureMode.Region && delaySeconds > 0)
-            {
-                // Freeze only for showing the selector. The countdown runs while
-                // the user selects, and the selected area is captured live after
-                // the countdown expires.
-                await Task.Delay(150);
-                var preview = await Task.Run(() => _engine.CaptureFullScreen());
-                var selected = await SelectRegionAsync(preview, delaySeconds);
-                if (selected is null)
-                {
+                    SetStatus("Capture cancelled.");
                     return;
                 }
 
-                // The full-screen selector closes as soon as the region is chosen,
-                // leaving a thin frame around the selection and the live desktop
-                // interactive (context menus included) for the rest of the countdown.
-                await Task.Delay(150);
-                using var selectionFrame = new SelectionFrame(
-                    selected.Bounds,
-                    Screens.Primary?.Scaling ?? 1.0);
-                selectionFrame.Show();
-
-                if (selected.RemainingSeconds > 0)
-                {
-                    if (!await RunCountdownAsync(selected.RemainingSeconds, activateForKeyboard: false))
-                    {
-                        return;
-                    }
-
-                    await Task.Delay(150);
-                }
-
-                selectionFrame.Hide();
-                await Task.Delay(150);
-                frame = await Task.Run(() => _engine.CaptureRegion(selected.Bounds));
+                frame = captured;
             }
-            else
+            else if (_direct is not null)
             {
-                SelectionFrame? screenFrame = null;
-                if (mode == CaptureMode.FullScreen && delaySeconds > 0)
+                var direct = _direct;
+                if (mode == CaptureMode.ActiveWindow)
                 {
-                    var screenBounds = await Task.Run(() => _engine.GetScreenBounds());
-                    screenFrame = new SelectionFrame(
-                        screenBounds,
-                        Screens.Primary?.Scaling ?? 1.0);
-                    screenFrame.Show();
-                }
-
-                try
-                {
-                    if (!await RunCountdownAsync(delaySeconds))
+                    ActiveWindowFrameTracker? tracker = null;
+                    if (delaySeconds > 0)
                     {
-                        return;
+                        tracker = new ActiveWindowFrameTracker(
+                            direct,
+                            Screens.Primary?.Scaling ?? 1.0);
+                        tracker.Start();
                     }
 
-                    await Task.Delay(150);
-                    if (screenFrame is not null)
+                    try
                     {
-                        screenFrame.Hide();
-                        await Task.Delay(150);
-                    }
-
-                    var full = await Task.Run(() => _engine.CaptureFullScreen());
-
-                    if (mode == CaptureMode.Region)
-                    {
-                        var selected = await SelectRegionAsync(full);
-                        if (selected is null)
+                        // Resolve the active window after the countdown so the user can
+                        // change focus while the timer runs.
+                        if (!await RunCountdownAsync(delaySeconds, activateForKeyboard: false))
                         {
                             return;
                         }
 
-                        frame = full.Crop(selected.Bounds);
+                        if (tracker is not null)
+                        {
+                            tracker.Stop();
+                            tracker.Dispose();
+                            tracker = null;
+                        }
+
+                        await Task.Delay(150);
+                        var bounds = await direct.GetActiveWindowBoundsAsync();
+                        frame = await direct.CaptureRegionAsync(bounds);
                     }
-                    else
+                    finally
                     {
-                        frame = full;
+                        tracker?.Dispose();
                     }
                 }
-                finally
+                else if (mode == CaptureMode.Region && delaySeconds > 0)
                 {
-                    screenFrame?.Dispose();
+                    // Freeze only for showing the selector. The countdown runs while
+                    // the user selects, and the selected area is captured live after
+                    // the countdown expires.
+                    await Task.Delay(150);
+                    var preview = await direct.CaptureFullScreenAsync();
+                    var selected = await SelectRegionAsync(preview, delaySeconds);
+                    if (selected is null)
+                    {
+                        return;
+                    }
+
+                    // The full-screen selector closes as soon as the region is chosen,
+                    // leaving a thin frame around the selection and the live desktop
+                    // interactive (context menus included) for the rest of the countdown.
+                    await Task.Delay(150);
+                    using var selectionFrame = new SelectionFrame(
+                        selected.Bounds,
+                        Screens.Primary?.Scaling ?? 1.0);
+                    selectionFrame.Show();
+
+                    if (selected.RemainingSeconds > 0)
+                    {
+                        if (!await RunCountdownAsync(selected.RemainingSeconds, activateForKeyboard: false))
+                        {
+                            return;
+                        }
+
+                        await Task.Delay(150);
+                    }
+
+                    selectionFrame.Hide();
+                    await Task.Delay(150);
+                    frame = await direct.CaptureRegionAsync(selected.Bounds);
                 }
+                else
+                {
+                    SelectionFrame? screenFrame = null;
+                    if (mode == CaptureMode.FullScreen && delaySeconds > 0)
+                    {
+                        var screenBounds = await direct.GetScreenBoundsAsync();
+                        screenFrame = new SelectionFrame(
+                            screenBounds,
+                            Screens.Primary?.Scaling ?? 1.0);
+                        screenFrame.Show();
+                    }
+
+                    try
+                    {
+                        if (!await RunCountdownAsync(delaySeconds))
+                        {
+                            return;
+                        }
+
+                        await Task.Delay(150);
+                        if (screenFrame is not null)
+                        {
+                            screenFrame.Hide();
+                            await Task.Delay(150);
+                        }
+
+                        var full = await direct.CaptureFullScreenAsync();
+
+                        if (mode == CaptureMode.Region)
+                        {
+                            var selected = await SelectRegionAsync(full);
+                            if (selected is null)
+                            {
+                                return;
+                            }
+
+                            frame = full.Crop(selected.Bounds);
+                        }
+                        else
+                        {
+                            frame = full;
+                        }
+                    }
+                    finally
+                    {
+                        screenFrame?.Dispose();
+                    }
+                }
+            }
+            else
+            {
+                throw new InvalidOperationException("No capture backend is available.");
             }
 
             SetPreview(frame);
@@ -410,10 +464,17 @@ public partial class MainWindow : Window
                 SaveToDefault();
             }
         }
-        catch (X11Exception ex)
+        catch (CaptureException ex)
         {
-            ShowError(ex.Message);
-            SetStatus("Capture failed.", error: true);
+            if (ex.IsCancelled)
+            {
+                SetStatus("Capture cancelled.");
+            }
+            else
+            {
+                ShowError(ex.Message);
+                SetStatus("Capture failed.", error: true);
+            }
         }
         catch (Exception ex)
         {
@@ -429,6 +490,34 @@ public partial class MainWindow : Window
                 RestoreWindow();
             }
         }
+    }
+
+    /// <summary>
+    /// Wayland capture: the desktop's portal dialog selects areas/windows, so
+    /// the countdown runs first and the result is used as-is.
+    /// </summary>
+    private async Task<CaptureFrame?> CaptureThroughDesktopAsync(CaptureMode mode, int delaySeconds)
+    {
+        var desktop = _desktop!;
+
+        // Give the compositor time to finish hiding ScreenCap before the portal
+        // takes its snapshot or opens its dialog.
+        await Task.Delay(150);
+
+        if (!await RunCountdownAsync(delaySeconds))
+        {
+            return null;
+        }
+
+        await Task.Delay(150);
+
+        return mode switch
+        {
+            CaptureMode.FullScreen => await desktop.CaptureFullScreenAsync(),
+            CaptureMode.Region => await desktop.CaptureAreaAsync(),
+            CaptureMode.ActiveWindow => await desktop.CaptureActiveWindowAsync(),
+            _ => throw new ArgumentOutOfRangeException(nameof(mode))
+        };
     }
 
     private async Task<RegionSelection?> SelectRegionAsync(CaptureFrame frame, int countdownSeconds = 0)
@@ -916,9 +1005,10 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                if (!_hotkeyService.TryChange(result.Hotkey, out var hotkeyError))
+                var hotkeyResult = await _hotkeyService.ChangeAsync(result.Hotkey);
+                if (!hotkeyResult.Success && !hotkeyResult.Unsupported)
                 {
-                    ShowError("The hotkey could not be changed. " + hotkeyError);
+                    ShowError("The hotkey could not be changed. " + hotkeyResult.Error);
                     return;
                 }
             }
@@ -951,6 +1041,10 @@ public partial class MainWindow : Window
         _trayService = null;
         _hotkeyService?.Dispose();
         _hotkeyService = null;
+        (_capture as IDisposable)?.Dispose();
+        _capture = null;
+        _direct = null;
+        _desktop = null;
         AnnotationEditor.AnnotationsChanged -= OnAnnotationsChanged;
         AnnotationEditor.TextRequested -= OnAnnotationTextRequested;
         HideAnnotationText();
@@ -1039,15 +1133,11 @@ public partial class MainWindow : Window
     private void ShowFatal(string message)
     {
         _ready = false;
-        ScreenInfoText.Text = "X11 capture unavailable";
+        ScreenInfoText.Text = "Screen capture unavailable";
         SetReadyState(false);
         ShowError(message);
         SetStatus("Screen capture is unavailable.", error: true);
     }
-
-    private static bool IsWaylandSession() =>
-        string.Equals(Environment.GetEnvironmentVariable("XDG_SESSION_TYPE"), "wayland",
-            StringComparison.OrdinalIgnoreCase);
 
     private static int DelayToIndex(int seconds) => seconds switch
     {

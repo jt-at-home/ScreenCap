@@ -55,4 +55,14 @@ public sealed class HotkeySpecTests
         var spec = HotkeySpec.Parse("Super+Print");
         Assert.Equal(64u, spec.X11Modifiers);
     }
+
+    [Theory]
+    [InlineData("Ctrl+Shift+S", "CTRL+SHIFT+s")]
+    [InlineData("Super+Print", "LOGO+Print")]
+    [InlineData("Alt+F5", "ALT+F5")]
+    [InlineData("Ctrl+Alt+Shift+Super+PageUp", "CTRL+ALT+SHIFT+LOGO+Prior")]
+    public void Formats_the_xdg_shortcut_trigger(string input, string expected)
+    {
+        Assert.Equal(expected, HotkeySpec.Parse(input).ToXdgTrigger());
+    }
 }

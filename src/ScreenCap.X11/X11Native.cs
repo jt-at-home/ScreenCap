@@ -79,7 +79,7 @@ internal static class X11Native
         {
             throw new X11Exception(
                 X11ErrorCode.NoDisplay,
-                "Could not open the X11 display. ScreenCap requires an X11 session (Wayland is not supported yet).");
+                "Could not open the X11 display. Check DISPLAY and that XWayland is running in this session.");
         }
 
         return display;
