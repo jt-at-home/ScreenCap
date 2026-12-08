@@ -11,12 +11,18 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
 {
     private readonly PortalConnection _connection;
     private readonly PortalScreenshotClient _screenshots;
+    private WaylandCaptureMode _regionCaptureMode;
+    private CinnamonScreenshotClient? _cinnamon;
     private bool _disposed;
 
-    private PortalCaptureBackend(PortalConnection connection, PortalScreenshotClient screenshots)
+    private PortalCaptureBackend(
+        PortalConnection connection,
+        PortalScreenshotClient screenshots,
+        WaylandCaptureMode regionCaptureMode)
     {
         _connection = connection;
         _screenshots = screenshots;
+        _regionCaptureMode = regionCaptureMode;
     }
 
     /// <summary>
@@ -24,6 +30,7 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
     /// screenshot portal.
     /// </summary>
     public static async Task<PortalCaptureBackend> CreateAsync(
+        WaylandCaptureMode regionCaptureMode = WaylandCaptureMode.Portal,
         CancellationToken cancellationToken = default)
     {
         var connection = await PortalConnection.ConnectAsync(cancellationToken).ConfigureAwait(false);
@@ -31,7 +38,7 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
         {
             var screenshots = new PortalScreenshotClient(connection);
             await screenshots.InitializeAsync(cancellationToken).ConfigureAwait(false);
-            return new PortalCaptureBackend(connection, screenshots);
+            return new PortalCaptureBackend(connection, screenshots, regionCaptureMode);
         }
         catch
         {
@@ -44,14 +51,60 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
 
     public uint PortalVersion => _screenshots.Version;
 
+    /// <summary>
+    /// How region/window captures are performed. The portal is the default; the
+    /// Cinnamon interface is an explicit override for portal backends that
+    /// ignore the interactive option.
+    /// </summary>
+    public WaylandCaptureMode RegionCaptureMode
+    {
+        get => _regionCaptureMode;
+        set => _regionCaptureMode = value;
+    }
+
     public Task<CaptureFrame> CaptureFullScreenAsync(CancellationToken cancellationToken = default) =>
         _screenshots.CaptureFullScreenAsync(cancellationToken);
 
-    public Task<CaptureFrame?> CaptureAreaAsync(CancellationToken cancellationToken = default) =>
-        _screenshots.CaptureAreaAsync(cancellationToken);
+    public async Task<CaptureFrame?> CaptureAreaAsync(CancellationToken cancellationToken = default)
+    {
+        if (_regionCaptureMode == WaylandCaptureMode.Cinnamon)
+        {
+            var cinnamon = await GetCinnamonAsync(cancellationToken).ConfigureAwait(false);
+            return await cinnamon.CaptureAreaAsync(cancellationToken).ConfigureAwait(false);
+        }
 
-    public Task<CaptureFrame?> CaptureActiveWindowAsync(CancellationToken cancellationToken = default) =>
-        _screenshots.CaptureActiveWindowAsync(cancellationToken);
+        return await _screenshots.CaptureAreaAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<CaptureFrame?> CaptureActiveWindowAsync(CancellationToken cancellationToken = default)
+    {
+        if (_regionCaptureMode == WaylandCaptureMode.Cinnamon)
+        {
+            var cinnamon = await GetCinnamonAsync(cancellationToken).ConfigureAwait(false);
+            return await cinnamon.CaptureActiveWindowAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await _screenshots.CaptureActiveWindowAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<CinnamonScreenshotClient> GetCinnamonAsync(CancellationToken cancellationToken)
+    {
+        if (_cinnamon is not null)
+        {
+            return _cinnamon;
+        }
+
+        if (!CinnamonScreenshotClient.IsCinnamonSession)
+        {
+            throw new PortalException(
+                PortalErrorCode.Unavailable,
+                "Cinnamon's screenshot interface is only available in a Cinnamon session. " +
+                "Change the Wayland capture setting back to the desktop portal.");
+        }
+
+        _cinnamon = await CinnamonScreenshotClient.CreateAsync(cancellationToken).ConfigureAwait(false);
+        return _cinnamon;
+    }
 
     public void Dispose()
     {
@@ -61,6 +114,8 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
         }
 
         _disposed = true;
+        _cinnamon?.Dispose();
+        _cinnamon = null;
         _connection.Dispose();
     }
 }

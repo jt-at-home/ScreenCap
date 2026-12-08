@@ -20,6 +20,8 @@ public partial class SettingsWindow : Window
         DelayCombo.SelectedIndex = DelayToIndex(_working.DelaySeconds);
         AutoSaveCheck.IsChecked = _working.AutoSave;
         MinimizeToTrayCheck.IsChecked = _working.MinimizeToTray;
+        WaylandCaptureCombo.SelectedIndex =
+            _working.WaylandCapture == WaylandCaptureMode.Cinnamon ? 1 : 0;
     }
 
     private async void OnBrowseClick(object? sender, RoutedEventArgs e)
@@ -68,6 +70,9 @@ public partial class SettingsWindow : Window
         result.DelaySeconds = IndexToDelay(DelayCombo.SelectedIndex);
         result.AutoSave = AutoSaveCheck.IsChecked == true;
         result.MinimizeToTray = MinimizeToTrayCheck.IsChecked == true;
+        result.WaylandCapture = WaylandCaptureCombo.SelectedIndex == 1
+            ? WaylandCaptureMode.Cinnamon
+            : WaylandCaptureMode.Portal;
 
         Close(result);
     }

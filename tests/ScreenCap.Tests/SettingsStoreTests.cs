@@ -18,7 +18,8 @@ public sealed class SettingsStoreTests : IDisposable
             HotkeyAction = HotkeyAction.ActiveWindow,
             DelaySeconds = 5,
             AutoSave = true,
-            MinimizeToTray = false
+            MinimizeToTray = false,
+            WaylandCapture = WaylandCaptureMode.Cinnamon
         };
 
         store.Save(settings);
@@ -31,6 +32,36 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(5, loaded.DelaySeconds);
         Assert.True(loaded.AutoSave);
         Assert.False(loaded.MinimizeToTray);
+        Assert.Equal(WaylandCaptureMode.Cinnamon, loaded.WaylandCapture);
+    }
+
+    [Fact]
+    public void Defaults_wayland_capture_to_the_portal()
+    {
+        Assert.Equal(WaylandCaptureMode.Portal, new AppSettings().WaylandCapture);
+    }
+
+    [Fact]
+    public void Old_settings_without_the_wayland_capture_field_use_the_portal()
+    {
+        Directory.CreateDirectory(_directory);
+        var path = Path.Combine(_directory, "settings.json");
+        File.WriteAllText(path, """
+            {
+              "saveDirectory": "/tmp/images",
+              "hotkey": "Ctrl+Shift+S",
+              "hotkeyAction": "region",
+              "delaySeconds": 0,
+              "autoSave": false,
+              "minimizeToTray": true
+            }
+            """);
+        var store = new SettingsStore(path);
+
+        var loaded = store.Load(out var warning);
+
+        Assert.Null(warning);
+        Assert.Equal(WaylandCaptureMode.Portal, loaded.WaylandCapture);
     }
 
     [Fact]

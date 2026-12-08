@@ -123,6 +123,14 @@ On **Wayland** the differences are:
 - The desktop's backend decides how region/window selection looks; on some desktops the
   dialog offers area, window, and screen choices, and on some the `interactive` hint is
   ignored and a full-screen capture is returned.
+- **Settings → Wayland region/window capture** chooses between **Desktop portal**
+  (default) and **Cinnamon screenshot interface**. Keep the portal default on desktops
+  whose portal supports interactive selection (GNOME, KDE, or a newer
+  xdg-desktop-portal-xapp); it will use the desktop's region/window UI. Choose the
+  Cinnamon interface when the portal ignores interactive selection (for example
+  xdg-desktop-portal-xapp 1.1.3): region capture opens Cinnamon's own selector and window
+  capture takes the focused window. The option only affects region/window on Wayland;
+  full-screen capture always uses the portal.
 
 The app must remain running for the global hotkey and the clipboard selection to
 work. When **Close and minimize to the tray** is enabled (the default), closing or
@@ -140,6 +148,7 @@ does not provide a system tray — closing the window exits the app.
 | Delay | No delay |
 | Auto-save | Off |
 | Minimize to tray | On |
+| Wayland region/window capture | Desktop portal |
 | Annotation size | 3 (medium) |
 
 Settings are stored at:
@@ -224,9 +233,10 @@ exercising the Wayland code path from an X11 session and vice versa.
   missing, the portal reports a failure (and some versions crash). ScreenCap reports the
   error but cannot capture without a working portal.
 - **Desktop-dependent portal behaviour.** Some backends ignore the `interactive` hint and
-  always return a full-screen capture; some save their own copy of the image (for example
-  under `~/Pictures`). ScreenCap deletes only the portal's temporary file when it lives in
-  the runtime or temp directory.
+  always return a full-screen capture; the Cinnamon screenshot interface option exists for
+  that case. Some backends save their own copy of the image (for example under
+  `~/Pictures`); ScreenCap deletes only the portal's temporary file when it lives in the
+  runtime or temp directory.
 - **Hotkeys on Wayland** need a desktop that implements `GlobalShortcuts`; older or
   minimal desktops do not, and then only the buttons and tray menu work.
 - **No cursor capture.** The pointer is not composited into screenshots.
@@ -255,6 +265,13 @@ exercising the Wayland code path from an X11 session and vice versa.
 - **Portal capture fails or the desktop's portal crashes** — update the portal backend;
   some versions depend on a helper program (`xfce4-screenshooter`, `cinnamon-screenshot`,
   …) that must be installed. ScreenCap shows the error and stays running.
+- **Region or window capture always returns the full screen on Wayland** — the installed
+  portal backend ignores interactive selection (for example xdg-desktop-portal-xapp
+  1.1.3). In Settings, set **Wayland region/window capture** to **Cinnamon screenshot
+  interface** if you use Cinnamon, or update the portal backend / use a desktop whose
+  portal supports interactive selection.
+- **“Cinnamon's screenshot interface is not available”** — the setting is Cinnamon-only;
+  switch **Wayland region/window capture** back to **Desktop portal**.
 - **Hotkey unavailable on Wayland** — the desktop does not implement
   `org.freedesktop.portal.GlobalShortcuts`; use the buttons or the tray menu.
 - **Hotkey unavailable on X11** — another application already grabs that combination.

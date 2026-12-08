@@ -9,14 +9,16 @@ namespace ScreenCap.App.Services;
 /// </summary>
 public static class CaptureBackendFactory
 {
-    public static async Task<ICaptureBackend> CreateAsync(CancellationToken cancellationToken = default)
+    public static async Task<ICaptureBackend> CreateAsync(
+        WaylandCaptureMode waylandCapture = WaylandCaptureMode.Portal,
+        CancellationToken cancellationToken = default)
     {
         switch (CaptureBackendSelector.SelectFromEnvironment())
         {
             case CaptureBackendKind.X11:
                 return await Task.Run(() => new X11CaptureEngine(), cancellationToken);
             case CaptureBackendKind.Portal:
-                return await PortalCaptureBackend.CreateAsync(cancellationToken);
+                return await PortalCaptureBackend.CreateAsync(waylandCapture, cancellationToken);
             default:
                 throw new InvalidOperationException("Unknown capture backend.");
         }

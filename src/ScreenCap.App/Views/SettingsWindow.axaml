@@ -3,7 +3,7 @@
         x:Class="ScreenCap.App.Views.SettingsWindow"
         Title="ScreenCap settings"
         Width="560"
-        Height="600"
+        Height="720"
         MinWidth="480"
         MinHeight="540"
         CanResize="False"
@@ -55,6 +55,16 @@
         <CheckBox Name="MinimizeToTrayCheck"
                   Content="Close and minimize to the tray (keep the hotkey active)"
                   Foreground="#D7DBE3" />
+
+        <TextBlock Text="Wayland region/window capture" Foreground="#D7DBE3" FontWeight="SemiBold" />
+        <ComboBox Name="WaylandCaptureCombo" HorizontalAlignment="Stretch">
+          <ComboBoxItem Content="Desktop portal (default)" />
+          <ComboBoxItem Content="Cinnamon screenshot interface" />
+        </ComboBox>
+        <TextBlock Text="Use Cinnamon's own selector and focused-window capture only if your desktop portal does not support interactive region/window capture (for example xdg-desktop-portal-xapp 1.1.3). Full-screen capture always uses the portal."
+                   Foreground="#8E96A3"
+                   FontSize="12"
+                   TextWrapping="Wrap" />
 
         <TextBlock Name="ErrorText"
                    Foreground="#FF7A7A"

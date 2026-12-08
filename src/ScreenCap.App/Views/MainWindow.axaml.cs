@@ -38,6 +38,7 @@ public partial class MainWindow : Window
     private bool _initializing;
     private bool _closed;
     private bool _exitRequested;
+    private bool _hotkeyUnsupported;
     private AnnotationColor _annotationColor = AnnotationColor.Red;
     private ImagePoint? _pendingTextPoint;
     private AnnotationColor _pendingTextColor = AnnotationColor.Red;
@@ -79,7 +80,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var backend = await CaptureBackendFactory.CreateAsync();
+            var backend = await CaptureBackendFactory.CreateAsync(_settings.WaylandCapture);
             _capture = backend;
             _direct = backend as IX11CaptureBackend;
             _desktop = backend as IDesktopCaptureBackend;
@@ -112,6 +113,7 @@ public partial class MainWindow : Window
                 _hotkeyService.Pressed += () => Dispatcher.UIThread.Post(OnHotkeyPressed);
 
                 var hotkey = await _hotkeyService.RegisterAsync(_settings.Hotkey);
+                _hotkeyUnsupported = hotkey.Unsupported;
                 if (hotkey.Success)
                 {
                     UpdateHotkeyLabel();
@@ -134,6 +136,7 @@ public partial class MainWindow : Window
             }
             catch (Exception hotkeyException)
             {
+                _hotkeyUnsupported = false;
                 _hotkeyService?.Dispose();
                 _hotkeyService = null;
                 HotkeyStatusText.Text = "Hotkey unavailable";
@@ -147,9 +150,10 @@ public partial class MainWindow : Window
 
             if (_desktop is not null)
             {
-                ToolTip.SetTip(RegionButton, "Select an area in the desktop's screenshot dialog");
-                ToolTip.SetTip(WindowButton, "Capture a window using the desktop's screenshot dialog");
-                SetStatus("Ready. Region and window captures use the desktop's screenshot dialog.");
+                UpdateWaylandTooltips();
+                SetStatus(_settings.WaylandCapture == WaylandCaptureMode.Cinnamon
+                    ? "Ready. Region and window captures use Cinnamon's screenshot interface."
+                    : "Ready. Region and window captures use the desktop's screenshot dialog.");
             }
             else
             {
@@ -1011,9 +1015,17 @@ public partial class MainWindow : Window
                     ShowError("The hotkey could not be changed. " + hotkeyResult.Error);
                     return;
                 }
+
+                _hotkeyUnsupported = hotkeyResult.Unsupported;
             }
 
             _settings = result;
+            if (_capture is PortalCaptureBackend portalBackend)
+            {
+                portalBackend.RegionCaptureMode = _settings.WaylandCapture;
+                UpdateWaylandTooltips();
+            }
+
             try
             {
                 _settingsStore.Save(_settings);
@@ -1105,10 +1117,34 @@ public partial class MainWindow : Window
         Activate();
     }
 
+    private void UpdateWaylandTooltips()
+    {
+        if (_desktop is null)
+        {
+            return;
+        }
+
+        var cinnamon = _settings.WaylandCapture == WaylandCaptureMode.Cinnamon;
+        ToolTip.SetTip(
+            RegionButton,
+            cinnamon
+                ? "Select an area with Cinnamon's screenshot selector"
+                : "Select an area in the desktop's screenshot dialog");
+        ToolTip.SetTip(
+            WindowButton,
+            cinnamon
+                ? "Capture the focused window with Cinnamon's screenshot interface"
+                : "Capture a window using the desktop's screenshot dialog");
+    }
+
     private void UpdateHotkeyLabel()
     {
         var current = _hotkeyService?.Current;
-        HotkeyStatusText.Text = current is null ? "Hotkey: unavailable" : $"Hotkey: {current}";
+        HotkeyStatusText.Text = current is null
+            ? _hotkeyUnsupported
+                ? "Hotkey unavailable on this desktop"
+                : "Hotkey: unavailable"
+            : $"Hotkey: {current}";
         HotkeyStatusText.Foreground = Avalonia.Media.Brush.Parse(current is null ? "#E5A34A" : "#98A1B0");
         _trayService?.SetToolTip(current is null ? "ScreenCap" : $"ScreenCap — {current}");
     }

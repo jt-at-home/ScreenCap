@@ -21,6 +21,13 @@ public sealed class AppSettings
 
     public bool MinimizeToTray { get; set; } = true;
 
+    /// <summary>
+    /// Region/window capture path on Wayland. The default keeps the desktop
+    /// portal, so a desktop whose portal supports interactive selection needs
+    /// no configuration.
+    /// </summary>
+    public WaylandCaptureMode WaylandCapture { get; set; } = WaylandCaptureMode.Portal;
+
     public static string DefaultSaveDirectory
     {
         get
@@ -54,7 +61,8 @@ public sealed class AppSettings
         HotkeyAction = HotkeyAction,
         DelaySeconds = DelaySeconds,
         AutoSave = AutoSave,
-        MinimizeToTray = MinimizeToTray
+        MinimizeToTray = MinimizeToTray,
+        WaylandCapture = WaylandCapture
     };
 
     public void Normalize()
@@ -77,6 +85,11 @@ public sealed class AppSettings
         if (DelaySeconds is not (0 or 3 or 5 or 10))
         {
             DelaySeconds = 0;
+        }
+
+        if (!Enum.IsDefined(WaylandCapture))
+        {
+            WaylandCapture = WaylandCaptureMode.Portal;
         }
     }
 }
