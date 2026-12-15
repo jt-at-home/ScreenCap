@@ -2,8 +2,16 @@ using System.Runtime.InteropServices;
 
 namespace ScreenCap.X11;
 
+[Flags]
+public enum X11HotkeyPollResult
+{
+    None = 0,
+    Pressed = 1,
+    KeyboardMappingChanged = 2
+}
+
 /// <summary>
-/// A global X11 key grab. The caller must poll <see cref="TryPoll"/> from the
+/// A global X11 key grab. The caller must poll <see cref="Poll"/> from the
 /// same thread that registered it.
 /// </summary>
 public sealed class X11Hotkey : IDisposable
@@ -13,6 +21,8 @@ public sealed class X11Hotkey : IDisposable
     private readonly IntPtr _display;
     private readonly IntPtr _root;
     private readonly List<uint> _grabbedModifiers = new();
+    private string? _keysymName;
+    private uint _modifiers;
     private int _keyCode;
     private bool _disposed;
 
@@ -23,13 +33,12 @@ public sealed class X11Hotkey : IDisposable
         _root = X11Native.XDefaultRootWindow(_display);
     }
 
+    public bool IsGrabbed => _keyCode != 0;
+
     public void Register(string keysymName, uint modifiers)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(keysymName);
-
-        Unregister();
-        DrainEvents();
 
         var keysym = X11Native.XStringToKeysym(keysymName);
         if (keysym == IntPtr.Zero)
@@ -94,49 +103,111 @@ public sealed class X11Hotkey : IDisposable
                 error);
         }
 
+        var changed = _keyCode != keycode || !_grabbedModifiers.SequenceEqual(grabbed);
+        ReleaseSupersededGrab(keycode, grabbed);
+
         _keyCode = keycode;
         _grabbedModifiers.Clear();
         _grabbedModifiers.AddRange(grabbed);
+        _keysymName = keysymName;
+        _modifiers = modifiers;
+
+        if (changed)
+        {
+            DrainEvents();
+        }
     }
 
-    public bool TryPoll()
+    /// <summary>
+    /// Re-resolves the configured key and re-grabs it. This repairs grabs after
+    /// keyboard layout or mapping changes and reasserts a grab that was dropped.
+    /// </summary>
+    public void Refresh()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (_keysymName is null)
+        {
+            throw new X11Exception(
+                X11ErrorCode.NotInitialized,
+                "No hotkey is registered.");
+        }
+
+        Register(_keysymName, _modifiers);
+    }
+
+    public X11HotkeyPollResult Poll()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var result = X11HotkeyPollResult.None;
 
         unsafe
         {
             byte* buffer = stackalloc byte[XEventSize];
             while (X11Native.XPending(_display) > 0)
             {
-                X11Native.XNextEvent(_display, (IntPtr)buffer);
-                var keyEvent = Marshal.PtrToStructure<XKeyEvent>((IntPtr)buffer);
-                if (keyEvent.Type == X11Native.KeyPress && keyEvent.Keycode == _keyCode)
+                var eventPtr = (IntPtr)buffer;
+                X11Native.XNextEvent(_display, eventPtr);
+                var type = Marshal.ReadInt32(eventPtr);
+                if (type == X11Native.MappingNotify)
                 {
-                    return true;
+                    X11Native.XRefreshKeyboardMapping(eventPtr);
+                    result |= X11HotkeyPollResult.KeyboardMappingChanged;
+                }
+                else if (type == X11Native.KeyPress)
+                {
+                    var keyEvent = Marshal.PtrToStructure<XKeyEvent>(eventPtr);
+                    if (keyEvent.Keycode == _keyCode)
+                    {
+                        result |= X11HotkeyPollResult.Pressed;
+                    }
                 }
             }
         }
 
-        return false;
+        return result;
     }
+
+    public bool TryPoll() =>
+        (Poll() & X11HotkeyPollResult.Pressed) != 0;
 
     public void Unregister()
     {
-        if (_display == IntPtr.Zero || _keyCode == 0 || _grabbedModifiers.Count == 0)
+        if (_display != IntPtr.Zero && _keyCode != 0)
         {
-            _keyCode = 0;
-            _grabbedModifiers.Clear();
+            ReleaseSupersededGrab(keycode: 0, keep: null);
+        }
+
+        _keyCode = 0;
+        _grabbedModifiers.Clear();
+        _keysymName = null;
+        _modifiers = 0;
+    }
+
+    private void ReleaseSupersededGrab(int keycode, List<uint>? keep)
+    {
+        if (_keyCode == 0 || _grabbedModifiers.Count == 0)
+        {
             return;
         }
 
+        var released = false;
         foreach (var modifiers in _grabbedModifiers)
         {
+            if (_keyCode == keycode && keep is not null && keep.Contains(modifiers))
+            {
+                continue;
+            }
+
             X11Native.XUngrabKey(_display, _keyCode, modifiers, _root);
+            released = true;
         }
 
-        X11Native.XSync(_display, 0);
-        _keyCode = 0;
-        _grabbedModifiers.Clear();
+        if (released)
+        {
+            X11Native.XSync(_display, 0);
+        }
     }
 
     private void DrainEvents()

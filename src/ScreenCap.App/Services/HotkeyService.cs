@@ -6,10 +6,15 @@ namespace ScreenCap.App.Services;
 
 public sealed class HotkeyService : IDisposable
 {
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ReassertInterval = TimeSpan.FromSeconds(10);
+
     private readonly X11Hotkey _hotkey;
     private readonly DispatcherTimer _timer;
     private HotkeySpec? _current;
     private DateTime _lastPressedUtc;
+    private DateTime _nextReassertUtc;
+    private DateTime _nextRecoveryUtc;
     private bool _disposed;
 
     public HotkeyService()
@@ -41,14 +46,20 @@ public sealed class HotkeyService : IDisposable
             _hotkey.Register(spec!.KeysymName, spec.X11Modifiers);
             _current = spec;
             _lastPressedUtc = DateTime.MinValue;
+            _nextReassertUtc = DateTime.UtcNow + ReassertInterval;
+            _nextRecoveryUtc = DateTime.MinValue;
             _timer.Start();
             return true;
         }
         catch (X11Exception ex)
         {
             error = ex.Message;
-            _current = null;
-            _timer.Stop();
+            if (!_hotkey.IsGrabbed)
+            {
+                _current = null;
+                _timer.Stop();
+            }
+
             return false;
         }
     }
@@ -56,34 +67,15 @@ public sealed class HotkeyService : IDisposable
     public bool TryChange(string text, out string error)
     {
         var old = _current;
-        if (old is not null && string.Equals(old.ToString(), text, StringComparison.OrdinalIgnoreCase))
+        if (old is not null &&
+            _hotkey.IsGrabbed &&
+            string.Equals(old.ToString(), text, StringComparison.OrdinalIgnoreCase))
         {
             error = string.Empty;
             return true;
         }
 
-        if (TryRegister(text, out error))
-        {
-            return true;
-        }
-
-        if (old is not null)
-        {
-            try
-            {
-                _hotkey.Register(old.KeysymName, old.X11Modifiers);
-                _current = old;
-                _timer.Start();
-            }
-            catch (X11Exception restoreError)
-            {
-                _timer.Stop();
-                _current = null;
-                error += " The previous hotkey could not be restored: " + restoreError.Message;
-            }
-        }
-
-        return false;
+        return TryRegister(text, out error);
     }
 
     public void Stop()
@@ -100,23 +92,29 @@ public sealed class HotkeyService : IDisposable
             return;
         }
 
-        bool pressed;
+        var now = DateTime.UtcNow;
+        X11HotkeyPollResult result;
         try
         {
-            pressed = _hotkey.TryPoll();
+            result = _hotkey.Poll();
         }
-        catch
+        catch (Exception)
         {
-            Stop();
+            TryRecover(now);
             return;
         }
 
-        if (!pressed)
+        if ((result & X11HotkeyPollResult.KeyboardMappingChanged) != 0 ||
+            now >= _nextReassertUtc)
+        {
+            TryRefresh(now);
+        }
+
+        if ((result & X11HotkeyPollResult.Pressed) == 0)
         {
             return;
         }
 
-        var now = DateTime.UtcNow;
         if (now - _lastPressedUtc < TimeSpan.FromMilliseconds(750))
         {
             return;
@@ -124,6 +122,39 @@ public sealed class HotkeyService : IDisposable
 
         _lastPressedUtc = now;
         Pressed?.Invoke();
+    }
+
+    private void TryRecover(DateTime now)
+    {
+        if (_current is null || now < _nextRecoveryUtc)
+        {
+            return;
+        }
+
+        _nextRecoveryUtc = now + RetryInterval;
+
+        try
+        {
+            _hotkey.Register(_current.KeysymName, _current.X11Modifiers);
+            _nextReassertUtc = now + ReassertInterval;
+        }
+        catch (Exception)
+        {
+            // Keep the timer running and try again on the next retry interval.
+        }
+    }
+
+    private void TryRefresh(DateTime now)
+    {
+        try
+        {
+            _hotkey.Refresh();
+            _nextReassertUtc = now + ReassertInterval;
+        }
+        catch (Exception)
+        {
+            _nextReassertUtc = now + RetryInterval;
+        }
     }
 
     public void Dispose()
