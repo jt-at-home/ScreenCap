@@ -65,6 +65,44 @@ public sealed class PortalScreenshotClientTests
     }
 
     [Fact]
+    public async Task Version_2_does_not_support_direct_target_selection()
+    {
+        var connection = new FakePortalConnection { Version = 2 };
+        var client = new PortalScreenshotClient(connection);
+        await client.InitializeAsync();
+
+        Assert.False(client.SupportsTargetSelection);
+    }
+
+    [Fact]
+    public async Task Version_3_supports_target_selection_when_area_and_active_window_are_advertised()
+    {
+        var connection = new FakePortalConnection
+        {
+            Version = 3,
+            AvailableTargets = 1 | 2 | 4 | 8
+        };
+        var client = new PortalScreenshotClient(connection);
+        await client.InitializeAsync();
+
+        Assert.True(client.SupportsTargetSelection);
+    }
+
+    [Fact]
+    public async Task Version_3_without_area_and_active_window_targets_does_not_support_target_selection()
+    {
+        var connection = new FakePortalConnection
+        {
+            Version = 3,
+            AvailableTargets = 1 | 2
+        };
+        var client = new PortalScreenshotClient(connection);
+        await client.InitializeAsync();
+
+        Assert.False(client.SupportsTargetSelection);
+    }
+
+    [Fact]
     public async Task A_missing_uri_is_an_invalid_response()
     {
         var connection = new FakePortalConnection { ResponseCode = 0 };

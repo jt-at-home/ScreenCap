@@ -58,10 +58,11 @@
 
         <TextBlock Text="Wayland region/window capture" Foreground="#D7DBE3" FontWeight="SemiBold" />
         <ComboBox Name="WaylandCaptureCombo" HorizontalAlignment="Stretch">
-          <ComboBoxItem Content="Desktop portal (default)" />
+          <ComboBoxItem Content="Automatic (recommended)" />
+          <ComboBoxItem Content="Desktop portal" />
           <ComboBoxItem Content="Cinnamon screenshot interface" />
         </ComboBox>
-        <TextBlock Text="Use Cinnamon's own selector and focused-window capture only if your desktop portal does not support interactive region/window capture (for example xdg-desktop-portal-xapp 1.1.3). Full-screen capture always uses the portal."
+        <TextBlock Text="Automatic uses the desktop portal when it can target a region or window directly; otherwise it uses Cinnamon's area/window selector on Cinnamon sessions. Choose Desktop portal to always use the portal dialog, or Cinnamon screenshot interface to always use Cinnamon's selector. Full-screen capture always uses the portal."
                    Foreground="#8E96A3"
                    FontSize="12"
                    TextWrapping="Wrap" />

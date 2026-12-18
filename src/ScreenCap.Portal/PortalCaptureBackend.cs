@@ -30,7 +30,7 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
     /// screenshot portal.
     /// </summary>
     public static async Task<PortalCaptureBackend> CreateAsync(
-        WaylandCaptureMode regionCaptureMode = WaylandCaptureMode.Portal,
+        WaylandCaptureMode regionCaptureMode = WaylandCaptureMode.Automatic,
         CancellationToken cancellationToken = default)
     {
         var connection = await PortalConnection.ConnectAsync(cancellationToken).ConfigureAwait(false);
@@ -52,15 +52,41 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
     public uint PortalVersion => _screenshots.Version;
 
     /// <summary>
-    /// How region/window captures are performed. The portal is the default; the
-    /// Cinnamon interface is an explicit override for portal backends that
-    /// ignore the interactive option.
+    /// How region/window captures are requested. <see cref="WaylandCaptureMode.Automatic"/>
+    /// resolves to the effective mode below.
     /// </summary>
     public WaylandCaptureMode RegionCaptureMode
     {
         get => _regionCaptureMode;
         set => _regionCaptureMode = value;
     }
+
+    /// <summary>
+    /// How region/window captures are actually performed. In Automatic mode
+    /// Cinnamon is used when its interface is available and the portal cannot
+    /// target a region/window directly. That keeps the default path from
+    /// opening Cinnamon's standalone screenshot app on session where the
+    /// portal only offers a one-shot interactive capture.
+    /// </summary>
+    public WaylandCaptureMode EffectiveRegionCaptureMode =>
+        ResolveRegionCaptureMode(
+            _regionCaptureMode,
+            CinnamonScreenshotClient.IsCinnamonSession,
+            _screenshots.SupportsTargetSelection);
+
+    internal static WaylandCaptureMode ResolveRegionCaptureMode(
+        WaylandCaptureMode requested,
+        bool cinnamonSession,
+        bool portalSupportsTargetSelection) =>
+        requested switch
+        {
+            WaylandCaptureMode.Cinnamon => WaylandCaptureMode.Cinnamon,
+            WaylandCaptureMode.Automatic when cinnamonSession && !portalSupportsTargetSelection =>
+                WaylandCaptureMode.Cinnamon,
+            _ => WaylandCaptureMode.Portal
+        };
+
+    private bool UsesCinnamon => EffectiveRegionCaptureMode == WaylandCaptureMode.Cinnamon;
 
     public Task<CaptureFrame> CaptureFullScreenAsync(CancellationToken cancellationToken = default) =>
         _screenshots.CaptureFullScreenAsync(cancellationToken);
@@ -71,16 +97,14 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
     /// selector immediately, run the countdown afterwards, and capture the
     /// chosen area live when the timer ends.
     /// </summary>
-    public bool SupportsDeferredRegionSelection =>
-        _regionCaptureMode == WaylandCaptureMode.Cinnamon;
+    public bool SupportsDeferredRegionSelection => UsesCinnamon;
 
     /// <summary>
     /// True when the focused window's rectangle can be queried for the
     /// countdown outline (the Cinnamon path).
     /// </summary>
     public bool SupportsWindowOutline =>
-        _regionCaptureMode == WaylandCaptureMode.Cinnamon &&
-        CinnamonScreenshotClient.IsCinnamonSession;
+        UsesCinnamon && CinnamonScreenshotClient.IsCinnamonSession;
 
     /// <summary>
     /// The focused window's screen rectangle, or null when Cinnamon cannot
@@ -118,7 +142,7 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
 
     public async Task<CaptureFrame?> CaptureAreaAsync(CancellationToken cancellationToken = default)
     {
-        if (_regionCaptureMode == WaylandCaptureMode.Cinnamon)
+        if (UsesCinnamon)
         {
             var cinnamon = await GetCinnamonAsync(cancellationToken).ConfigureAwait(false);
             return await cinnamon.CaptureAreaAsync(cancellationToken).ConfigureAwait(false);
@@ -129,7 +153,7 @@ public sealed class PortalCaptureBackend : ICaptureBackend, IDesktopCaptureBacke
 
     public async Task<CaptureFrame?> CaptureActiveWindowAsync(CancellationToken cancellationToken = default)
     {
-        if (_regionCaptureMode == WaylandCaptureMode.Cinnamon)
+        if (UsesCinnamon)
         {
             var cinnamon = await GetCinnamonAsync(cancellationToken).ConfigureAwait(false);
             var rect = await cinnamon.GetFocusedWindowRectAsync(cancellationToken).ConfigureAwait(false);

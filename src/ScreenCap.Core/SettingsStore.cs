@@ -52,6 +52,18 @@ public sealed class SettingsStore
             var json = File.ReadAllText(Path);
             var settings = JsonSerializer.Deserialize<AppSettings>(json, SerializerOptions)
                            ?? AppSettings.CreateDefault();
+
+            // Settings written before Automatic existed stored the old Portal
+            // default. On Cinnamon that path opened the desktop screenshot app
+            // for region/window captures, so migrate it to Automatic. An
+            // explicit Desktop portal choice saved by a newer build records
+            // settingsVersion and keeps that choice.
+            if (!HasSettingsVersion(json) &&
+                settings.WaylandCapture == WaylandCaptureMode.Portal)
+            {
+                settings.WaylandCapture = WaylandCaptureMode.Automatic;
+            }
+
             settings.Normalize();
             return settings;
         }
@@ -94,6 +106,14 @@ public sealed class SettingsStore
                 }
             }
         }
+    }
+
+    private static bool HasSettingsVersion(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.ValueKind == JsonValueKind.Object &&
+               document.RootElement.EnumerateObject().Any(property =>
+                   string.Equals(property.Name, "settingsVersion", StringComparison.OrdinalIgnoreCase));
     }
 
     private void TryBackupBadSettings()

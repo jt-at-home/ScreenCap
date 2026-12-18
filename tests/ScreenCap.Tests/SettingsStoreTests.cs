@@ -36,13 +36,13 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public void Defaults_wayland_capture_to_the_portal()
+    public void Defaults_wayland_capture_to_automatic()
     {
-        Assert.Equal(WaylandCaptureMode.Portal, new AppSettings().WaylandCapture);
+        Assert.Equal(WaylandCaptureMode.Automatic, new AppSettings().WaylandCapture);
     }
 
     [Fact]
-    public void Old_settings_without_the_wayland_capture_field_use_the_portal()
+    public void Old_settings_without_the_wayland_capture_field_use_automatic()
     {
         Directory.CreateDirectory(_directory);
         var path = Path.Combine(_directory, "settings.json");
@@ -61,6 +61,61 @@ public sealed class SettingsStoreTests : IDisposable
         var loaded = store.Load(out var warning);
 
         Assert.Null(warning);
+        Assert.Equal(WaylandCaptureMode.Automatic, loaded.WaylandCapture);
+    }
+
+    [Fact]
+    public void Old_portal_default_migrates_to_automatic()
+    {
+        Directory.CreateDirectory(_directory);
+        var path = Path.Combine(_directory, "settings.json");
+        File.WriteAllText(path, """
+            {
+              "saveDirectory": "/tmp/images",
+              "hotkey": "Ctrl+Shift+S",
+              "hotkeyAction": "region",
+              "delaySeconds": 0,
+              "autoSave": false,
+              "minimizeToTray": true,
+              "waylandCapture": "portal"
+            }
+            """);
+        var store = new SettingsStore(path);
+
+        var loaded = store.Load(out var warning);
+
+        Assert.Null(warning);
+        Assert.Equal(WaylandCaptureMode.Automatic, loaded.WaylandCapture);
+        Assert.Equal(AppSettings.CurrentSettingsVersion, loaded.SettingsVersion);
+    }
+
+    [Fact]
+    public void An_explicit_portal_choice_round_trips()
+    {
+        Directory.CreateDirectory(_directory);
+        var store = new SettingsStore(Path.Combine(_directory, "settings.json"));
+
+        store.Save(new AppSettings { WaylandCapture = WaylandCaptureMode.Portal });
+        var loaded = store.Load(out _);
+
+        Assert.Equal(WaylandCaptureMode.Portal, loaded.WaylandCapture);
+    }
+
+    [Fact]
+    public void An_explicit_portal_choice_with_the_current_settings_version_is_kept()
+    {
+        Directory.CreateDirectory(_directory);
+        var path = Path.Combine(_directory, "settings.json");
+        File.WriteAllText(path, """
+            {
+              "settingsVersion": 1,
+              "waylandCapture": "portal"
+            }
+            """);
+        var store = new SettingsStore(path);
+
+        var loaded = store.Load(out _);
+
         Assert.Equal(WaylandCaptureMode.Portal, loaded.WaylandCapture);
     }
 

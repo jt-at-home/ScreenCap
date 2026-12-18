@@ -15,6 +15,9 @@ Implementation status on this branch:
 - **Wayland / desktop portal (one-shot chooser)** — constrained by the portal API; the
   countdown has to run before the chooser. See
   [The portal constraint](#the-portal-constraint) before changing it.
+- **Wayland automatic mode** — on Cinnamon sessions whose portal cannot target
+  region/window directly, resolves to the deferred Cinnamon path above. On
+  portals that support direct targets, resolves to the portal path.
 
 ## The contract
 

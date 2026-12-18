@@ -23,6 +23,6 @@ internal static class AppVersion
             return metadataStart >= 0 ? informational[..metadataStart] : informational;
         }
 
-        return assembly.GetName().Version?.ToString(3) ?? "1.1.0";
+        return assembly.GetName().Version?.ToString(3) ?? "1.1.1";
     }
 }

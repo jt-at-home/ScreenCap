@@ -2,6 +2,17 @@
 
 All notable changes to ScreenCap are documented here.
 
+## [1.1.1] - 2026-12-17
+
+### Fixed
+
+- Wayland region/window captures on Cinnamon no longer open Cinnamon's
+  standalone screenshot app when the portal only offers a one-shot interactive
+  capture. An Automatic mode now uses Cinnamon's selector in that case, and
+  settings written by 1.1.0 migrate from the old portal default to Automatic.
+  Explicit Desktop portal and Cinnamon screenshot interface choices remain
+  available in Settings.
+
 ## [1.1.0] - 2026-12-17
 
 Wayland support, including Linux Mint 27 / Cinnamon 6.8.
@@ -46,5 +57,6 @@ First public release.
 - Persistent settings, with the running version shown in the Settings dialog.
 - Self-contained x86_64 AppImage build and release automation.
 
+[1.1.1]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.1
 [1.1.0]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.0
 [1.0.0]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.0.0

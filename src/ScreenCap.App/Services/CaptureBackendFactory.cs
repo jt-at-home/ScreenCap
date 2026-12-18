@@ -10,7 +10,7 @@ namespace ScreenCap.App.Services;
 public static class CaptureBackendFactory
 {
     public static async Task<ICaptureBackend> CreateAsync(
-        WaylandCaptureMode waylandCapture = WaylandCaptureMode.Portal,
+        WaylandCaptureMode waylandCapture = WaylandCaptureMode.Automatic,
         CancellationToken cancellationToken = default)
     {
         switch (CaptureBackendSelector.SelectFromEnvironment())

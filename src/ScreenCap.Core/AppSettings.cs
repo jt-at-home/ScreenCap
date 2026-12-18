@@ -22,11 +22,18 @@ public sealed class AppSettings
     public bool MinimizeToTray { get; set; } = true;
 
     /// <summary>
-    /// Region/window capture path on Wayland. The default keeps the desktop
-    /// portal, so a desktop whose portal supports interactive selection needs
-    /// no configuration.
+    /// Region/window capture path on Wayland. Automatic uses the desktop portal
+    /// when it supports target selection and Cinnamon's selector otherwise.
     /// </summary>
-    public WaylandCaptureMode WaylandCapture { get; set; } = WaylandCaptureMode.Portal;
+    public WaylandCaptureMode WaylandCapture { get; set; } = WaylandCaptureMode.Automatic;
+
+    /// <summary>
+    /// Version of the persisted settings model. Older files are migrated when
+    /// they are loaded; see <see cref="Normalize"/>.
+    /// </summary>
+    public int SettingsVersion { get; set; }
+
+    public const int CurrentSettingsVersion = 1;
 
     public static string DefaultSaveDirectory
     {
@@ -52,7 +59,10 @@ public sealed class AppSettings
         }
     }
 
-    public static AppSettings CreateDefault() => new();
+    public static AppSettings CreateDefault() => new()
+    {
+        SettingsVersion = CurrentSettingsVersion
+    };
 
     public AppSettings Clone() => new()
     {
@@ -62,7 +72,8 @@ public sealed class AppSettings
         DelaySeconds = DelaySeconds,
         AutoSave = AutoSave,
         MinimizeToTray = MinimizeToTray,
-        WaylandCapture = WaylandCapture
+        WaylandCapture = WaylandCapture,
+        SettingsVersion = SettingsVersion
     };
 
     public void Normalize()
@@ -89,7 +100,15 @@ public sealed class AppSettings
 
         if (!Enum.IsDefined(WaylandCapture))
         {
-            WaylandCapture = WaylandCaptureMode.Portal;
+            WaylandCapture = WaylandCaptureMode.Automatic;
+        }
+
+        if (SettingsVersion < CurrentSettingsVersion)
+        {
+            // Migrations that depend on the on-disk JSON shape are applied by
+            // SettingsStore.Load. This stamps the in-memory model so a save
+            // records the current version.
+            SettingsVersion = CurrentSettingsVersion;
         }
     }
 }

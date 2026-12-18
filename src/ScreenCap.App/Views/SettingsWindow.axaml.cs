@@ -20,8 +20,12 @@ public partial class SettingsWindow : Window
         DelayCombo.SelectedIndex = DelayToIndex(_working.DelaySeconds);
         AutoSaveCheck.IsChecked = _working.AutoSave;
         MinimizeToTrayCheck.IsChecked = _working.MinimizeToTray;
-        WaylandCaptureCombo.SelectedIndex =
-            _working.WaylandCapture == WaylandCaptureMode.Cinnamon ? 1 : 0;
+        WaylandCaptureCombo.SelectedIndex = _working.WaylandCapture switch
+        {
+            WaylandCaptureMode.Portal => 1,
+            WaylandCaptureMode.Cinnamon => 2,
+            _ => 0
+        };
         VersionText.Text = $"ScreenCap {AppVersion.Display}";
     }
 
@@ -71,9 +75,12 @@ public partial class SettingsWindow : Window
         result.DelaySeconds = IndexToDelay(DelayCombo.SelectedIndex);
         result.AutoSave = AutoSaveCheck.IsChecked == true;
         result.MinimizeToTray = MinimizeToTrayCheck.IsChecked == true;
-        result.WaylandCapture = WaylandCaptureCombo.SelectedIndex == 1
-            ? WaylandCaptureMode.Cinnamon
-            : WaylandCaptureMode.Portal;
+        result.WaylandCapture = WaylandCaptureCombo.SelectedIndex switch
+        {
+            1 => WaylandCaptureMode.Portal,
+            2 => WaylandCaptureMode.Cinnamon,
+            _ => WaylandCaptureMode.Automatic
+        };
 
         Close(result);
     }

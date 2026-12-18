@@ -169,7 +169,7 @@ public partial class MainWindow : Window
             if (_desktop is not null)
             {
                 UpdateWaylandTooltips();
-                SetStatus(_settings.WaylandCapture == WaylandCaptureMode.Cinnamon
+                SetStatus(EffectiveWaylandCaptureMode == WaylandCaptureMode.Cinnamon
                     ? "Ready. Region and window captures use Cinnamon's screenshot interface."
                     : "Ready. Region and window captures use the desktop's screenshot dialog.");
             }
@@ -1139,6 +1139,11 @@ public partial class MainWindow : Window
         _bitmap = null;
     }
 
+    private WaylandCaptureMode EffectiveWaylandCaptureMode =>
+        _capture is PortalCaptureBackend portal
+            ? portal.EffectiveRegionCaptureMode
+            : _settings.WaylandCapture;
+
     private int SelectedDelay => DelayCombo.SelectedIndex switch
     {
         1 => 3,
@@ -1196,7 +1201,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var cinnamon = _settings.WaylandCapture == WaylandCaptureMode.Cinnamon;
+        var cinnamon = EffectiveWaylandCaptureMode == WaylandCaptureMode.Cinnamon;
         ToolTip.SetTip(
             RegionButton,
             cinnamon

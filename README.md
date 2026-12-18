@@ -25,14 +25,14 @@ installer. Grab the latest from
 **[Releases](https://github.com/jt-at-home/ScreenCap/releases/latest)**.
 
 ```bash
-chmod +x ScreenCap-1.1.0-x86_64.AppImage
-./ScreenCap-1.1.0-x86_64.AppImage
+chmod +x ScreenCap-1.1.1-x86_64.AppImage
+./ScreenCap-1.1.1-x86_64.AppImage
 ```
 
 Each release also publishes a `.sha256` checksum:
 
 ```bash
-sha256sum -c ScreenCap-1.1.0-x86_64.AppImage.sha256
+sha256sum -c ScreenCap-1.1.1-x86_64.AppImage.sha256
 ```
 
 If FUSE is unavailable, run the AppImage with `--appimage-extract-and-run`.
@@ -44,7 +44,7 @@ If FUSE is unavailable, run the AppImage with `--appimage-extract-and-run`.
 - Wayland: XWayland for the UI (Avalonia 12 has no native Wayland backend),
   `xdg-desktop-portal`, a backend for your desktop (`xdg-desktop-portal-gnome`,
   `xdg-desktop-portal-kde`, `xdg-desktop-portal-xapp`, …) and a D-Bus session.
-- On Cinnamon, the optional **Cinnamon screenshot interface** uses
+- On Cinnamon, the **Cinnamon screenshot interface** uses
   `org.cinnamon.Screenshot` on Cinnamon 6.8 and newer. Older Cinnamon sessions
   use the legacy `org.gnome.Shell.Screenshot` interface when available.
 
@@ -134,13 +134,15 @@ to work.
   active-window tracking are only available where the desktop exposes a
   separate selection step. The default portal is one-shot, so the countdown has
   to run before its chooser opens.
-- **Settings → Wayland region/window capture** chooses between **Desktop
-  portal** (default) and **Cinnamon screenshot interface**. The Cinnamon option
-  shows Cinnamon's own area selector before the countdown and captures the
-  selected area from the live screen when it ends. Delayed window capture
-  outlines and follows the focused window, as on X11. It also avoids the extra
-  Cinnamon screenshot window that the portal opens in interactive mode on some
-  Cinnamon versions.
+- **Settings → Wayland region/window capture** offers **Automatic
+  (recommended)**, **Desktop portal** and **Cinnamon screenshot interface**.
+  Automatic uses the portal when it can target a region or window directly.
+  Otherwise, on a Cinnamon session, it uses Cinnamon's selector instead of
+  opening Cinnamon's standalone screenshot app. The Cinnamon path shows the
+  area selector before the countdown and captures the selected area from the
+  live screen when it ends. Delayed window capture outlines and follows the
+  focused window, as on X11. Choose **Desktop portal** to force the portal
+  dialog, or **Cinnamon screenshot interface** to force Cinnamon's selector.
 - Cinnamon 6.8 and newer use `org.cinnamon.Screenshot`; ScreenCap also supports
   the older `org.gnome.Shell.Screenshot` interface when that is what the session
   provides.
@@ -163,7 +165,7 @@ The full delayed-capture contract and the Wayland acceptance checklist are in
 | Delay | No delay |
 | Auto-save | Off |
 | Minimize to tray | On |
-| Wayland region/window capture | Desktop portal |
+| Wayland region/window capture | Automatic |
 | Annotation size | 3 |
 
 Settings are stored at `$XDG_CONFIG_HOME/ScreenCap/settings.json` (or
@@ -203,7 +205,7 @@ SCREENCAP_CAPTURE_BACKEND=x11 ./scripts/run.sh
 
 ```bash
 ./scripts/build-appimage.sh
-# dist/ScreenCap-1.1.0-x86_64.AppImage
+# dist/ScreenCap-1.1.1-x86_64.AppImage
 ```
 
 The script publishes a self-contained linux-x86_64 build, wraps it in an
@@ -282,8 +284,9 @@ Cinnamon.
   ScreenCap cannot read the Wayland framebuffer directly.
 - **Portal behaviour varies.** Some backends ignore the `interactive` hint and
   return a full-screen capture (for example xdg-desktop-portal-xapp 1.1.3). On
-  Cinnamon, either use newer xapp or set **Wayland region/window capture** to
-  **Cinnamon screenshot interface**. Some backends save their own copy of the
+  Cinnamon, Automatic mode uses Cinnamon's selector when the portal cannot target
+  region/window directly; use newer xapp for the portal target path. Some
+  backends save their own copy of the
   image (for example under `~/Pictures`); ScreenCap deletes only the capture
   service's temporary file when it lives in the runtime or temp directory.
 - **Hotkeys on Wayland** need the `GlobalShortcuts` portal or Cinnamon's
@@ -327,14 +330,13 @@ Cinnamon.
   and stays running.
 - **Region or window capture always returns the full screen on Wayland** — the
   installed portal backend ignores interactive selection (for example
-  xdg-desktop-portal-xapp 1.1.3). In Settings, set **Wayland region/window
-  capture** to **Cinnamon screenshot interface** if you use Cinnamon, or update
-  the portal backend / use a desktop whose portal supports interactive
-  selection.
-- **Cinnamon's screenshot app opens instead of a selector** — with the default
-  portal option on Cinnamon, the portal's interactive request opens Cinnamon's
-  own screenshot window. Set **Wayland region/window capture** to **Cinnamon
-  screenshot interface** to use its area selector directly.
+  xdg-desktop-portal-xapp 1.1.3). With **Automatic** on Cinnamon, ScreenCap uses
+  Cinnamon's selector when the portal cannot target region/window directly; you
+  can also force **Cinnamon screenshot interface** or update the portal backend.
+- **Cinnamon's screenshot app opens instead of a selector** — this happens when
+  **Desktop portal** is forced on a portal that only offers a one-shot
+  interactive capture. Set **Wayland region/window capture** to **Automatic**
+  (the default) or **Cinnamon screenshot interface** to use Cinnamon's selector.
 - **“Cinnamon's screenshot interface is not available”** — the setting is
   Cinnamon-only, and Cinnamon's screenshot service must be running; switch
   **Wayland region/window capture** back to **Desktop portal**.

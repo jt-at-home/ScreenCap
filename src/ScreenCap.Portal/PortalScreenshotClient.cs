@@ -21,6 +21,15 @@ internal sealed class PortalScreenshotClient
 
     public uint Version => _version;
 
+    /// <summary>
+    /// True when the portal can ask for a region or window target directly,
+    /// without falling back to a one-shot interactive screenshot dialog.
+    /// </summary>
+    public bool SupportsTargetSelection =>
+        _version >= 3 &&
+        (_availableTargets & (PortalScreenshotTarget.Area | PortalScreenshotTarget.ActiveWindow)) ==
+        (PortalScreenshotTarget.Area | PortalScreenshotTarget.ActiveWindow);
+
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         _version = await _connection
