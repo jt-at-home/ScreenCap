@@ -25,14 +25,14 @@ installer. Grab the latest from
 **[Releases](https://github.com/jt-at-home/ScreenCap/releases/latest)**.
 
 ```bash
-chmod +x ScreenCap-1.1.3-x86_64.AppImage
-./ScreenCap-1.1.3-x86_64.AppImage
+chmod +x ScreenCap-1.1.4-x86_64.AppImage
+./ScreenCap-1.1.4-x86_64.AppImage
 ```
 
 Each release also publishes a `.sha256` checksum:
 
 ```bash
-sha256sum -c ScreenCap-1.1.3-x86_64.AppImage.sha256
+sha256sum -c ScreenCap-1.1.4-x86_64.AppImage.sha256
 ```
 
 If FUSE is unavailable, run the AppImage with `--appimage-extract-and-run`.
@@ -134,6 +134,9 @@ to work.
   active-window tracking are only available where the desktop exposes a
   separate selection step. The default portal is one-shot, so the countdown has
   to run before its chooser opens.
+- While Cinnamon's area selector is open, a small ScreenCap toast at the top of
+  the screen reminds you to select a region. It is removed before the countdown
+  and capture, so it is never part of the screenshot.
 - **Settings → Wayland region/window capture** offers **Automatic
   (recommended)**, **Desktop portal** and **Cinnamon screenshot interface**.
   Automatic uses the portal when it can target a region or window directly.
@@ -205,7 +208,7 @@ SCREENCAP_CAPTURE_BACKEND=x11 ./scripts/run.sh
 
 ```bash
 ./scripts/build-appimage.sh
-# dist/ScreenCap-1.1.3-x86_64.AppImage
+# dist/ScreenCap-1.1.4-x86_64.AppImage
 ```
 
 The script publishes a self-contained linux-x86_64 build, wraps it in an

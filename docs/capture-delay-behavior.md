@@ -79,6 +79,10 @@ Rules that apply to every mode:
 These short delays are deliberate; do not remove them without testing on a real
 compositor.
 
+- **Region-selection hint:** while Cinnamon's deferred selector is open, a small
+  ScreenCap toast at the top of the screen prompts for the selection. Remove it
+  as soon as the selector returns, before any countdown or capture begins, so it
+  can never appear in the captured pixels.
 - **After hiding the main window:** wait before taking the preview or asking the
   portal, so the compositor can repaint without ScreenCap in the shot.
 - **After the selector closes:** wait before showing the outline and countdown, so the

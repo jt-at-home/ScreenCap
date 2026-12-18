@@ -36,6 +36,83 @@ internal sealed class CinnamonScreenshotClient : IDisposable
         "w ? (function(){ var r = w.get_frame_rect(); " +
         "return r.x + \",\" + r.y + \",\" + r.width + \",\" + r.height; })() : \"\"";
 
+    private const string ShowRegionHintScript = """
+        (function() {
+            try {
+                var St = imports.gi.St;
+                var GLib = imports.gi.GLib;
+                if (Main._screencapRegionHintActors) {
+                    Main._screencapRegionHintActors.forEach(function(actor) { actor.destroy(); });
+                    Main._screencapRegionHintActors = null;
+                }
+                if (Main._screencapRegionHintTimeout) {
+                    GLib.source_remove(Main._screencapRegionHintTimeout);
+                    Main._screencapRegionHintTimeout = 0;
+                }
+                var monitors = Main.layoutManager.monitors;
+                var hintActors = [];
+                for (var i = 0; i < monitors.length; i++) {
+                    var monitor = monitors[i];
+                    var label = new St.Label({
+                        text: 'ScreenCap: select the region to capture now  •  Esc cancels',
+                        style: 'color: #F4F5F7; font-size: 13px; font-weight: bold;',
+                        reactive: false
+                    });
+                    var toast = new St.Bin({
+                        child: label,
+                        reactive: false,
+                        can_focus: false,
+                        style: 'background-color: rgba(17, 19, 24, 0.92); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 18px; padding: 8px 16px;'
+                    });
+                    Main.uiGroup.add_actor(toast);
+                    var preferredWidth = toast.get_preferred_width(-1)[1];
+                    var preferredHeight = toast.get_preferred_height(-1)[1];
+                    toast.set_size(preferredWidth, preferredHeight);
+                    toast.set_position(
+                        monitor.x + Math.floor((monitor.width - preferredWidth) / 2),
+                        monitor.y + 16);
+                    hintActors.push(toast);
+                }
+                Main._screencapRegionHintActors = hintActors;
+                Main._screencapRegionHintTimeout = GLib.timeout_add_seconds(
+                    GLib.PRIORITY_DEFAULT,
+                    120,
+                    function() {
+                        try {
+                            if (Main._screencapRegionHintActors) {
+                                Main._screencapRegionHintActors.forEach(function(actor) { actor.destroy(); });
+                                Main._screencapRegionHintActors = null;
+                            }
+                        } catch (e) {}
+                        Main._screencapRegionHintTimeout = 0;
+                        return false;
+                    });
+                return true;
+            } catch (e) {
+                return false;
+            }
+        })()
+        """;
+
+    private const string HideRegionHintScript = """
+        (function() {
+            try {
+                var GLib = imports.gi.GLib;
+                if (Main._screencapRegionHintActors) {
+                    Main._screencapRegionHintActors.forEach(function(actor) { actor.destroy(); });
+                    Main._screencapRegionHintActors = null;
+                }
+                if (Main._screencapRegionHintTimeout) {
+                    GLib.source_remove(Main._screencapRegionHintTimeout);
+                    Main._screencapRegionHintTimeout = 0;
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        })()
+        """;
+
     private delegate void ShellArgumentsWriter(ref MessageWriter writer);
 
     private readonly DBusConnection _connection;
@@ -117,25 +194,36 @@ internal sealed class CinnamonScreenshotClient : IDisposable
     public async Task<ScreenRect?> SelectAreaAsync(CancellationToken cancellationToken = default)
     {
         (int X, int Y, int Width, int Height) selection;
+        var selectionTask = CallAsync(
+            destination: _endpoint.ServiceName,
+            path: _endpoint.ObjectPath,
+            interfaceName: _endpoint.InterfaceName,
+            member: "SelectArea",
+            signature: string.Empty,
+            writeArguments: null,
+            reader: static (Message message, object? _) =>
+            {
+                var reader = message.GetBodyReader();
+                return (reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+            },
+            cancellationToken: cancellationToken);
+
+        // The hint has to be added after SelectArea raises its modal selector,
+        // so start the selection first and then publish the banner above it.
+        await ShowRegionHintAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            selection = await CallAsync(
-                destination: _endpoint.ServiceName,
-                path: _endpoint.ObjectPath,
-                interfaceName: _endpoint.InterfaceName,
-                member: "SelectArea",
-                signature: string.Empty,
-                writeArguments: null,
-                reader: static (Message message, object? _) =>
-                {
-                    var reader = message.GetBodyReader();
-                    return (reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
-                },
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+            selection = await selectionTask.ConfigureAwait(false);
         }
         catch (PortalException ex) when (ex.Code == PortalErrorCode.Cancelled)
         {
             return null;
+        }
+        finally
+        {
+            // Remove the hint before the caller shows its countdown or takes
+            // the capture, so the banner can never end up in the image.
+            await HideRegionHintAsync().ConfigureAwait(false);
         }
 
         if (selection.Width <= 0 || selection.Height <= 0)
@@ -255,20 +343,8 @@ internal sealed class CinnamonScreenshotClient : IDisposable
         timeout.CancelAfter(TimeSpan.FromSeconds(2));
         try
         {
-            var result = await CallAsync(
-                destination: CinnamonEvalServiceName,
-                path: CinnamonEvalObjectPath,
-                interfaceName: CinnamonEvalInterfaceName,
-                member: "Eval",
-                signature: "s",
-                writeArguments: (ref MessageWriter writer) =>
-                    writer.WriteString(FocusedWindowRectScript),
-                reader: static (Message message, object? _) =>
-                {
-                    var reader = message.GetBodyReader();
-                    return (Success: reader.ReadBool(), Result: reader.ReadString());
-                },
-                cancellationToken: timeout.Token).ConfigureAwait(false);
+            var result = await EvalAsync(FocusedWindowRectScript, timeout.Token)
+                .ConfigureAwait(false);
 
             return result.Success ? ParseWindowRect(result.Result) : null;
         }
@@ -281,6 +357,47 @@ internal sealed class CinnamonScreenshotClient : IDisposable
             return null;
         }
     }
+
+    private async Task ShowRegionHintAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await EvalAsync(ShowRegionHintScript, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // The hint is informative; never let it break region selection.
+        }
+    }
+
+    private async Task HideRegionHintAsync()
+    {
+        try
+        {
+            await EvalAsync(HideRegionHintScript, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Best effort while the selection is ending.
+        }
+    }
+
+    private Task<(bool Success, string Result)> EvalAsync(
+        string script,
+        CancellationToken cancellationToken) =>
+        CallAsync(
+            destination: CinnamonEvalServiceName,
+            path: CinnamonEvalObjectPath,
+            interfaceName: CinnamonEvalInterfaceName,
+            member: "Eval",
+            signature: "s",
+            writeArguments: (ref MessageWriter writer) => writer.WriteString(script),
+            reader: static (Message message, object? _) =>
+            {
+                var reader = message.GetBodyReader();
+                return (Success: reader.ReadBool(), Result: reader.ReadString());
+            },
+            cancellationToken: cancellationToken);
 
     private static ScreenRect? ParseWindowRect(string text)
     {

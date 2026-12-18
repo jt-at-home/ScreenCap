@@ -2,6 +2,15 @@
 
 All notable changes to ScreenCap are documented here.
 
+## [1.1.4] - 2026-12-18
+
+### Added
+
+- A small ScreenCap toast at the top of the screen tells you to select a region
+  while Cinnamon's area selector is active. It is removed as soon as the
+  selection ends, before the countdown and capture, so it never appears in the
+  screenshot.
+
 ## [1.1.3] - 2026-12-17
 
 ### Fixed
@@ -72,6 +81,7 @@ First public release.
 - Persistent settings, with the running version shown in the Settings dialog.
 - Self-contained x86_64 AppImage build and release automation.
 
+[1.1.4]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.4
 [1.1.3]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.3
 [1.1.2]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.2
 [1.1.1]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.1
