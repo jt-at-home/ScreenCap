@@ -19,7 +19,7 @@ ARCH="x86_64"
 APP_NAME="ScreenCap"
 
 VERSION=$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' Directory.Build.props | head -n1)
-VERSION=${VERSION:-1.1.2}
+VERSION=${VERSION:-1.1.3}
 OUTPUT="$DIST_DIR/$APP_NAME-$VERSION-$ARCH.AppImage"
 
 require_command() {

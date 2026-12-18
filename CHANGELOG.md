@@ -2,6 +2,14 @@
 
 All notable changes to ScreenCap are documented here.
 
+## [1.1.3] - 2026-12-17
+
+### Fixed
+
+- The Settings dialog no longer clips the bottom help text at the default
+  window size, and its scrollbar is separated from the input fields and buttons
+  by a content inset.
+
 ## [1.1.2] - 2026-12-17
 
 ### Changed
@@ -64,6 +72,7 @@ First public release.
 - Persistent settings, with the running version shown in the Settings dialog.
 - Self-contained x86_64 AppImage build and release automation.
 
+[1.1.3]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.3
 [1.1.2]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.2
 [1.1.1]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.1
 [1.1.0]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.0

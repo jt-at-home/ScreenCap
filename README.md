@@ -25,14 +25,14 @@ installer. Grab the latest from
 **[Releases](https://github.com/jt-at-home/ScreenCap/releases/latest)**.
 
 ```bash
-chmod +x ScreenCap-1.1.2-x86_64.AppImage
-./ScreenCap-1.1.2-x86_64.AppImage
+chmod +x ScreenCap-1.1.3-x86_64.AppImage
+./ScreenCap-1.1.3-x86_64.AppImage
 ```
 
 Each release also publishes a `.sha256` checksum:
 
 ```bash
-sha256sum -c ScreenCap-1.1.2-x86_64.AppImage.sha256
+sha256sum -c ScreenCap-1.1.3-x86_64.AppImage.sha256
 ```
 
 If FUSE is unavailable, run the AppImage with `--appimage-extract-and-run`.
@@ -205,7 +205,7 @@ SCREENCAP_CAPTURE_BACKEND=x11 ./scripts/run.sh
 
 ```bash
 ./scripts/build-appimage.sh
-# dist/ScreenCap-1.1.2-x86_64.AppImage
+# dist/ScreenCap-1.1.3-x86_64.AppImage
 ```
 
 The script publishes a self-contained linux-x86_64 build, wraps it in an
