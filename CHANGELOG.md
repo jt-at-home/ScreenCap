@@ -2,6 +2,33 @@
 
 All notable changes to ScreenCap are documented here.
 
+## [1.1.0] - 2026-12-17
+
+Wayland support, including Linux Mint 27 / Cinnamon 6.8.
+
+### Added
+
+- Wayland capture through `xdg-desktop-portal`: full screen, plus the
+  desktop's interactive region/window chooser.
+- Cinnamon's screenshot interface as an optional Wayland region/window path,
+  with deferred select-first, count-down, live-capture behavior and focused
+  window outlining during the countdown.
+- Settings for choosing between the desktop portal and Cinnamon's screenshot
+  interface for Wayland region/window capture.
+- Wayland global hotkeys through the `GlobalShortcuts` portal where available,
+  with a Cinnamon-native fallback for sessions whose portal does not implement
+  it.
+- Support for Cinnamon 6.8's new `org.cinnamon.Screenshot` D-Bus interface,
+  keeping the legacy `org.gnome.Shell.Screenshot` interface as a fallback.
+
+### Fixed
+
+- Keep the X11 hotkey registered across keyboard-mapping changes and transient
+  grab failures.
+- Make single-instance detection robust when the runtime directory is
+  unusable.
+- Avoid replacing another ScreenCap instance's hotkey D-Bus name.
+
 ## [1.0.0] - 2026-12-08
 
 First public release.
@@ -19,4 +46,5 @@ First public release.
 - Persistent settings, with the running version shown in the Settings dialog.
 - Self-contained x86_64 AppImage build and release automation.
 
+[1.1.0]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.0
 [1.0.0]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.0.0
