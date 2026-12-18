@@ -2,6 +2,13 @@
 
 All notable changes to ScreenCap are documented here.
 
+## [1.1.2] - 2026-12-17
+
+### Changed
+
+- Scrollbars now reserve their own space beside content instead of overlaying
+  it, including in the Settings window.
+
 ## [1.1.1] - 2026-12-17
 
 ### Fixed
@@ -57,6 +64,7 @@ First public release.
 - Persistent settings, with the running version shown in the Settings dialog.
 - Self-contained x86_64 AppImage build and release automation.
 
+[1.1.2]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.2
 [1.1.1]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.1
 [1.1.0]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.1.0
 [1.0.0]: https://github.com/jt-at-home/ScreenCap/releases/tag/v1.0.0

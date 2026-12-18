@@ -5,5 +5,9 @@
 
   <Application.Styles>
     <FluentTheme />
+    <!-- Place scrollbars beside the content instead of overlaying it. -->
+    <Style Selector="ScrollViewer">
+      <Setter Property="AllowAutoHide" Value="False" />
+    </Style>
   </Application.Styles>
 </Application>

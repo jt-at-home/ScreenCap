@@ -19,7 +19,7 @@
                  FontSize="13" />
     </StackPanel>
 
-    <ScrollViewer Grid.Row="1">
+    <ScrollViewer Grid.Row="1" AllowAutoHide="False">
       <StackPanel Spacing="14">
         <TextBlock Text="Save folder" Foreground="#D7DBE3" FontWeight="SemiBold" />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
