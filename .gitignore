@@ -5,6 +5,7 @@ artifacts/
 dist/
 TestResults/
 .vs/
+.vscode/
 .idea/
 *.user
 *.swp
