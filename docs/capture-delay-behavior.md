@@ -4,12 +4,14 @@ This is the reference for how the **Delay** setting must behave in every capture
 mode. It exists because the delay semantics were reworked on X11 and the same
 rules must be preserved when the Wayland paths are revisited.
 
-Implementation status at the time of writing:
+Implementation status on this branch:
 
 - **X11** — implemented and manually verified for screen, region, and active-window
   captures; present on `main` and on `feature/wayland-support`.
 - **Wayland / Cinnamon screenshot interface (deferred selection)** — implemented with
-  the same region sequence on `feature/wayland-support`.
+  the same region sequence. On Cinnamon 6.8 and newer it uses
+  `org.cinnamon.Screenshot`; older sessions fall back to
+  `org.gnome.Shell.Screenshot` when that interface is available.
 - **Wayland / desktop portal (one-shot chooser)** — constrained by the portal API; the
   countdown has to run before the chooser. See
   [The portal constraint](#the-portal-constraint) before changing it.
@@ -50,7 +52,7 @@ Rules that apply to every mode:
 | Full screen + delay, X11 | hide app → outline full screen → countdown → hide outline → capture | Delay starts once the app is hidden. |
 | Full screen + delay, Wayland | hide app → countdown → capture | The portal cannot draw ScreenCap's outline windows. |
 | Region + delay, X11 | hide → freeze → selector (no timer) → release → outline → countdown → hide outline → capture live region | This is the reference implementation. |
-| Region + delay, Cinnamon deferred selection | selector (no timer) → choose → outline → countdown → hide outline → capture live region | Same contract as X11. |
+| Region + delay, Cinnamon screenshot interface | selector (no timer) → choose → outline → countdown → hide outline → capture live region | Same contract as X11. |
 | Region + delay, desktop portal chooser | hide → countdown → open chooser → capture at selection | Portal captures when the selection completes, so selection cannot precede the timer. |
 | Active window + delay, X11 | hide → outline focused window → countdown → resolve active window → hide outline → capture | Focus may change during the countdown; resolve the window **after** the timer. |
 | Active window + delay, Cinnamon | follow focused-window rectangle → countdown → capture | Same focus-following intent as X11. |
@@ -62,7 +64,7 @@ Rules that apply to every mode:
 | --- | --- | --- |
 | Capture orchestration | `MainWindow.StartCaptureAsync` in `src/ScreenCap.App/Views/MainWindow.axaml.cs` | Hides the app, dispatches by mode, restores the window in `finally`. |
 | X11 deferred region | `MainWindow.StartCaptureAsync`, `mode == CaptureMode.Region && delaySeconds > 0` | Freeze → select → outline → countdown → live capture. |
-| Wayland deferred region | `MainWindow.CaptureThroughDesktopAsync`, `SupportsDeferredRegionSelection` branch | Select → outline → countdown → live capture. |
+| Wayland deferred region | `MainWindow.CaptureThroughDesktopAsync`, `SupportsDeferredRegionSelection` branch | Select → outline → countdown → live capture through Cinnamon's screenshot service. |
 | Region selector | `src/ScreenCap.App/Views/RegionOverlayWindow.axaml(.cs)` | Frozen-screenshot selector only. It has **no timer**; it returns a `ScreenRect?` and `Esc` returns `null`. |
 | Selection outline | `src/ScreenCap.App/Views/SelectionFrame.cs` | Four thin, non-activating, hit-test-invisible windows around the target. Keep the desktop interactive during the countdown. |
 | Countdown | `src/ScreenCap.App/Views/CountdownWindow.axaml.cs` | Runs the timer, supports Cancel, and returns `false` when cancelled. |
@@ -98,7 +100,8 @@ Consequences:
 - With the default portal, keep the countdown **before** opening the chooser. The
   delay still ends in a capture, but the selection happens at the end of the delay.
 - With the Cinnamon screenshot interface (`SupportsDeferredRegionSelection`), select
-  first and then count down, as on X11.
+  first and then count down, as on X11. This path uses `org.cinnamon.Screenshot` on
+  Cinnamon 6.8 and newer, or the legacy interface on older sessions.
 - To make the default portal path match the contract exactly, ScreenCap needs either a
   compositor/portal API that separates selection from capture, or a native Wayland
   selector overlay (for example a layer-shell surface) that returns only a rectangle.

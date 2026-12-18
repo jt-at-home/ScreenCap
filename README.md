@@ -1,152 +1,159 @@
-# ScreenCap
+<div align="center">
+  <img src="packaging/screencap.png" width="88" alt="ScreenCap icon">
+  <h1>ScreenCap</h1>
+  <p><strong>Capture, annotate and share screenshots on Linux — without leaving the app.</strong></p>
+  <p>
+    <a href="https://github.com/jt-at-home/ScreenCap/releases/latest"><img src="https://img.shields.io/github/v/release/jt-at-home/ScreenCap?style=flat-square&label=release" alt="Latest release"></a>
+    <a href="https://github.com/jt-at-home/ScreenCap/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/jt-at-home/ScreenCap/ci.yml?style=flat-square" alt="CI"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
+    <img src="https://img.shields.io/badge/platform-Linux%20%2F%20X11%20%26%20Wayland-2ea44f?style=flat-square" alt="Linux / X11 and Wayland">
+  </p>
+</div>
 
-A custom Linux screen-capture desktop tool written entirely in **C# / .NET 10**, with an
-Avalonia desktop UI and native capture on both X11 and Wayland: direct X11 capture through
-`libX11.so.6` P/Invoke, and Wayland capture through the desktop's xdg-desktop-portal.
+ScreenCap is a native Linux screenshot tool written in **C# / .NET 10** with
+**Avalonia**. On X11 it captures directly through `XGetImage` — no external
+screenshot utility — and on Wayland it captures through `xdg-desktop-portal`,
+with Cinnamon's own screenshot interface available for the Wayland capture
+dialog and deferred region selection.
 
-On X11 no external screenshot utility is used: `XGetImage` is called directly and the
-resulting XImage is converted to BGRA in managed code. On Wayland the compositor only
-exposes capture through the portal, so the portal backend takes the screenshot and hands
-ScreenCap a file to decode.
+![ScreenCap with a captured image and annotations](docs/screenshots/main-window.png)
 
-## Features
+## Download
 
-- Capture the whole screen (all monitors)
-- Region capture: drag over a frozen screenshot on X11, or use the desktop's screenshot
-  dialog on Wayland
-- Capture the active window, or pick one in the desktop's dialog on Wayland
-- Optional 3/5/10-second countdown
-- Preview, PNG **Save**, **Save As**, and image **Copy** to the system clipboard
-- **Clear capture** button beside the delay dropdown to discard the current image
-- Annotation editor: boxes, ellipses/circles, lines, arrows, and text
-- Five annotation colors: red, blue, green, white, black
-- Annotation size selector (1–5) for line thickness and text size
-- Arrowheads scale with the arrow's line thickness
-- Undo and clear annotations; annotations are flattened into saved/copied images
-- Configurable global hotkey (default `Ctrl+Shift+S`); `XGrabKey` on X11, the
-  GlobalShortcuts portal on Wayland where the desktop provides it
-- Optional system tray mode that keeps the app and hotkey running after the
-  window is closed or minimized
-- Persistent settings
+The AppImage is self-contained: it bundles the .NET runtime and needs no
+installer. Grab the latest from
+**[Releases](https://github.com/jt-at-home/ScreenCap/releases/latest)**.
+
+```bash
+chmod +x ScreenCap-1.0.0-x86_64.AppImage
+./ScreenCap-1.0.0-x86_64.AppImage
+```
+
+Each release also publishes a `.sha256` checksum:
+
+```bash
+sha256sum -c ScreenCap-1.0.0-x86_64.AppImage.sha256
+```
+
+If FUSE is unavailable, run the AppImage with `--appimage-extract-and-run`.
 
 ## Requirements
 
 - Linux with an **X11** or **Wayland** session.
-- .NET 10 SDK, or .NET 11 SDK with the pinned `global.json`.
-- X11: the X11 client runtime library `libX11.so.6` (Debian/Ubuntu/Mint package `libx11-6`).
-- Wayland: XWayland for the UI (Avalonia 12 has no native Wayland backend), plus
+- X11: the X11 client library `libX11.so.6` (Debian/Ubuntu/Mint: `libx11-6`).
+- Wayland: XWayland for the UI (Avalonia 12 has no native Wayland backend),
   `xdg-desktop-portal`, a backend for your desktop (`xdg-desktop-portal-gnome`,
-  `xdg-desktop-portal-kde`, `xdg-desktop-portal-xapp`, …) and a D-Bus session bus.
-  Global hotkeys additionally need the `org.freedesktop.portal.GlobalShortcuts` interface.
+  `xdg-desktop-portal-kde`, `xdg-desktop-portal-xapp`, …) and a D-Bus session.
+- On Cinnamon, the optional **Cinnamon screenshot interface** uses
+  `org.cinnamon.Screenshot` on Cinnamon 6.8 and newer. Older Cinnamon sessions
+  use the legacy `org.gnome.Shell.Screenshot` interface when available.
 
-## Build and run
+## Features
 
-```bash
-./scripts/build.sh
-./scripts/run.sh
-```
+- **Three capture modes** — full screen (all monitors), region, active window.
+- **X11 region capture that waits for you** — the screen freezes for a precise
+  selection; with a delay set, the countdown starts *after* you release the
+  mouse, so menus and hover states can be included.
+- **Wayland capture** — through the desktop portal, or Cinnamon's screenshot
+  interface where the portal does not expose the desired chooser. Cinnamon's
+  deferred region selector keeps the X11 select-first-then-count-down behavior.
+- **Annotation editor** — boxes, ellipses, lines, arrows and text; five colors;
+  five sizes; arrowheads scale with the line; undo and clear.
+- **Save or copy** — timestamped PNGs, **Save As**, optional auto-save and
+  clipboard copy. Annotations are flattened into the output at full capture
+  resolution.
+- **Tray mode and a global hotkey** — default `Ctrl+Shift+S`; closing or
+  minimizing the window keeps ScreenCap and its hotkey alive in the tray.
+  X11 uses `XGrabKey`, Wayland uses the `GlobalShortcuts` portal where
+  available, and Cinnamon uses its own keybinding manager.
+- **Single instance** — launching again restores the running window instead of
+  starting another copy.
+- **Persistent settings** — save folder, hotkey and action, delay, auto-save,
+  Wayland capture mode and tray behavior.
 
-`build.sh` restores, builds Release, and runs all tests. `run.sh` starts the app with
-`dotnet run`.
+## Screenshots
 
-To produce a publish folder:
+### Select first, wait second
 
-```bash
-./scripts/publish.sh
-# artifacts/publish/linux-x64/
-```
+![Region selection overlay](docs/screenshots/region-selection.png)
 
-Run the published executable:
+On X11 the desktop is frozen for a precise region selection. With a delay
+configured, the countdown begins after you release the mouse, and the pixels
+are taken from the live screen when it ends. The Cinnamon Wayland path follows
+the same sequence.
 
-```bash
-./artifacts/publish/linux-x64/ScreenCap
-```
+### Make it yours
 
-To exercise the Wayland/portal path from an X11 session (useful for development), set:
+![Settings window](docs/screenshots/settings.png)
 
-```bash
-SCREENCAP_CAPTURE_BACKEND=portal ./scripts/run.sh
-```
+Save folder, global hotkey and action, default delay, auto-save, Wayland
+region/window capture mode and tray behavior.
 
-## Using the app
+## Using ScreenCap
 
-- **Capture screen** — captures the whole desktop: the X11 virtual root on X11, or the
-  portal's full-screen capture on Wayland.
-- **Capture region** — on X11, freezes the screen, opens a full-screen selector, and crops
-  the selected rectangle. Drag in any direction. `Enter` accepts; `Esc` cancels. On
-  Wayland the desktop's screenshot dialog chooses the area.
-- **Capture window** — on X11, captures the focused window's visible screen area. The
-  global hotkey is the most reliable way to use this: focus the target, then press the
-  hotkey. When started from the button, ScreenCap hides itself and waits briefly for
-  focus to return to the previous window. With a delay, the active window is resolved
-  **after** the countdown, so you can change focus while it runs. The capture uses the
-  client window plus its visible WM frame extents, excluding the WM's invisible
-  resize/shadow margin. On Wayland the portal captures the active window, or the
-  desktop's dialog lets you pick one.
-- **Delay** — on X11, screen and window captures show a countdown before capture.
-  For region captures, the full-screen selector opens immediately with no timer. Once
-  you finish selecting and release the mouse, the selector closes, a thin selection
-  frame remains around the region, and the full countdown starts. That leaves the
-  desktop interactive, so you can right-click and open context menus before the
-  capture. At the end, ScreenCap captures the selected area from the **live screen**
-  — not the frozen image used for selecting. Timed screen and window captures show
-  the same thin frame around the screen or current active window; the window frame
-  follows focus changes and is hidden just before the capture. On Wayland with the
-  desktop portal, the countdown runs first and then the portal capture (and its dialog)
-  starts. The full delayed-capture contract and the Wayland acceptance checklist are in
-  [docs/capture-delay-behavior.md](docs/capture-delay-behavior.md).
-- **Annotate** — after a capture, the annotation toolbar appears above the preview.
-  Choose **Box**, **Ellipse**, **Line**, **Arrow**, or **Text**, pick a color, then draw
-  over the image. The **Size** selector (1–5) scales line thickness and text size for
-  new annotations. Hold **Shift** while dragging Box/Ellipse to constrain to a
-  square/circle. Text opens an inline editor: `Enter` commits, `Esc` cancels, and
-  clicking elsewhere commits non-empty text. **Undo** removes the last annotation;
-  **Clear** removes all. `Ctrl+Z` also undoes the last annotation.
-- **Clear capture** — discards the current preview and its annotations without
-  touching files already saved or the clipboard.
-- **Save** writes a PNG to the configured folder using a timestamped filename.
-  **Save as…** chooses another path. **Copy** places the image on the clipboard.
-  Annotations are flattened into the PNG/clipboard bitmap at full capture resolution.
-  Auto-save writes the raw capture when it is taken; after annotating, press Save to
-  write the annotated image.
+- **Capture screen** — the whole virtual X11 screen across monitors on X11, or
+  the whole desktop through the portal on Wayland.
+- **Capture region** — on X11, freezes the screen, opens a full-screen selector,
+  and crops the selected rectangle. Drag in any direction; `Enter` accepts,
+  `Esc` cancels. With a delay, the countdown starts after selection. On Wayland
+  the desktop's portal chooser or Cinnamon's selector chooses the area.
+- **Capture window** — on X11, captures the focused window's visible screen
+  area. From the button, ScreenCap hides itself and waits briefly for focus to
+  return; with a delay, the active window is resolved after the countdown. The
+  capture includes the client area plus the visible WM frame, excluding
+  invisible resize/shadow margins. On Wayland the portal chooses the window, or
+  the Cinnamon interface captures the focused window's frame rectangle.
+- **Annotate** — choose **Box**, **Ellipse**, **Line**, **Arrow** or **Text**, a
+  color and a **Size** (1–5), then draw over the preview. Hold **Shift** while
+  dragging Box/Ellipse to constrain to a square/circle. For text, `Enter`
+  commits, `Esc` cancels, and clicking elsewhere commits non-empty text.
+  `Ctrl+Z` or **Undo** removes the last annotation; **Clear** removes all.
+- **Save / Save As / Copy** — writes a PNG or puts the image on the clipboard.
+  Annotations are included. **Auto-save** writes the raw capture when it is
+  taken; press **Save** after annotating to write the annotated image.
+- **Clear capture** — discards the preview and annotations without touching
+  saved files or the clipboard.
+- **Tray** — with **Close and minimize to the tray** enabled (the default),
+  closing or minimizing hides the window. Use the tray menu to reopen, start a
+  capture, open Settings, or exit. If no tray is available, closing exits.
+- **Single instance** — starting ScreenCap again (from the menu, the AppImage or
+  the command line) activates the existing window and exits the new process.
 
-On **Wayland** the differences are:
+The app must stay running for the global hotkey and the X11 clipboard selection
+to work.
 
-- **Capture region** and **Capture window** are handled by the desktop's own screenshot
-  UI through the portal. ScreenCap hides itself, runs the countdown, and then asks the
-  portal to capture; the desktop may also show a permission or confirmation dialog.
-  The frozen full-screen selector, the thin countdown frame, and the active-window
-  tracking are X11-only, because a Wayland client cannot place full-screen overlays or
-  read other windows' geometry.
-- **Capture screen** asks the portal for the whole desktop; the desktop may ask for
-  permission the first time.
-- The desktop's backend decides how region/window selection looks; on some desktops the
-  dialog offers area, window, and screen choices, and on some the `interactive` hint is
-  ignored and a full-screen capture is returned.
-- With the Cinnamon screenshot interface, **Capture window** uses the focused window's
-  screen rectangle (including its visible frame), matching the X11 screen-area capture.
-- **Settings → Wayland region/window capture** chooses between **Desktop portal**
-  (default) and **Cinnamon screenshot interface**. Keep the portal default on desktops
-  whose portal supports interactive selection (GNOME, KDE, or a newer
-  xdg-desktop-portal-xapp); it will use the desktop's region/window UI. Choose the
-  Cinnamon interface when the portal ignores interactive selection (for example
-  xdg-desktop-portal-xapp 1.1.3): region capture opens Cinnamon's own selector and window
-  capture takes the focused window. The option only affects region/window on Wayland;
-  full-screen capture always uses the portal.
-- **Delay** on Wayland: with the Cinnamon screenshot interface, the region selector
-  opens first and the countdown starts once an area is chosen; that area is captured
-  live when the countdown ends, outlined by the same thin frame as on X11. A delayed
-  window capture outlines the focused window and follows focus changes. With the
-  desktop portal, the chooser captures when you finish selecting, so ScreenCap runs the
-  countdown before opening it. Screen and window captures count down before capturing.
+### On Wayland
 
-The app must remain running for the global hotkey and the clipboard selection to
-work. When **Close and minimize to the tray** is enabled (the default), closing or
-minimizing the main window hides it instead of exiting. The tray menu can reopen the
-app, start a capture, open Settings, or exit. If the option is disabled — or the desktop
-does not provide a system tray — closing the window exits the app.
+- **Capture screen** asks the portal for the whole desktop; the desktop may ask
+  for permission the first time.
+- **Capture region** and **Capture window** normally use the portal's
+  interactive screenshot flow. ScreenCap hides itself, runs the countdown, and
+  then asks the portal to capture; the desktop may show a permission,
+  confirmation or selection dialog.
+- The frozen full-screen selector, the countdown selection frame and
+  active-window tracking are only available where the desktop exposes a
+  separate selection step. The default portal is one-shot, so the countdown has
+  to run before its chooser opens.
+- **Settings → Wayland region/window capture** chooses between **Desktop
+  portal** (default) and **Cinnamon screenshot interface**. The Cinnamon option
+  shows Cinnamon's own area selector before the countdown and captures the
+  selected area from the live screen when it ends. Delayed window capture
+  outlines and follows the focused window, as on X11. It also avoids the extra
+  Cinnamon screenshot window that the portal opens in interactive mode on some
+  Cinnamon versions.
+- Cinnamon 6.8 and newer use `org.cinnamon.Screenshot`; ScreenCap also supports
+  the older `org.gnome.Shell.Screenshot` interface when that is what the session
+  provides.
+- **Global hotkeys** on Wayland use the desktop's `GlobalShortcuts` portal when
+  it implements it. Cinnamon does not, so ScreenCap installs a private binding
+  through Cinnamon's keybinding manager while it is running and removes it when
+  the app exits. If neither mechanism is available, the buttons and tray menu
+  still work.
 
-## Defaults
+The full delayed-capture contract and the Wayland acceptance checklist are in
+[docs/capture-delay-behavior.md](docs/capture-delay-behavior.md).
+
+## Settings
 
 | Setting | Default |
 | --- | --- |
@@ -157,57 +164,91 @@ does not provide a system tray — closing the window exits the app.
 | Auto-save | Off |
 | Minimize to tray | On |
 | Wayland region/window capture | Desktop portal |
-| Annotation size | 3 (medium) |
+| Annotation size | 3 |
 
-Settings are stored at:
+Settings are stored at `$XDG_CONFIG_HOME/ScreenCap/settings.json` (or
+`~/.config/ScreenCap/settings.json`). The Settings footer shows the version of
+the running build. Hotkey syntax uses `Ctrl`, `Alt`, `Shift` and `Super` plus
+one key, for example `Ctrl+Shift+S`, `Super+Print` or `Alt+F5`. `PrintScreen` is
+accepted as an alias for `Print`; some desktops reserve it, in which case
+ScreenCap reports a conflict instead of silently failing.
 
-```text
-$XDG_CONFIG_HOME/ScreenCap/settings.json
-# or ~/.config/ScreenCap/settings.json
+## Build from source
+
+**Requirements:** the .NET SDK pinned by `global.json` (`11.0.100`; the app
+targets .NET 10), plus the runtime requirements above for the session you want
+to test.
+
+```bash
+./scripts/build.sh   # restore, build Release, run all tests
+./scripts/run.sh     # dotnet run
 ```
 
-Supported hotkey syntax uses `Ctrl`, `Alt`, `Shift`, and `Super` modifiers plus one key.
-Examples: `Ctrl+Shift+S`, `Super+Print`, `Alt+F5`. `PrintScreen` is accepted as an alias
-for `Print`; however, desktop environments often reserve it, so ScreenCap reports a
-conflict instead of silently failing.
+To produce a framework-dependent publish folder:
 
-On X11 the hotkey is grabbed with `XGrabKey`. On Wayland it is registered with the
-desktop's `GlobalShortcuts` portal; the first time, the desktop may ask you to confirm
-or choose the shortcut. If the desktop does not implement `GlobalShortcuts`, ScreenCap
-reports that the hotkey is unavailable on this desktop and the buttons and tray menu
-still work.
-
-## Architecture
-
-```text
-src/ScreenCap.X11/     Xlib P/Invoke, XImage-to-BGRA conversion, screen/window bounds,
-                       active-window lookup, global hotkey grab/poll
-src/ScreenCap.Portal/  xdg-desktop-portal capture and GlobalShortcuts hotkey, D-Bus
-                       request plumbing, portal image decoding
-src/ScreenCap.Core/    settings, hotkey parsing, selection geometry, cropping, file naming,
-                       annotation model and geometry, backend selection
-src/ScreenCap.App/     Avalonia UI, preview, annotation editor/renderer/exporter, PNG save,
-                       clipboard, countdown, region overlay, system tray icon and menu
-tests/                 unit tests, X11 integration tests and opt-in portal integration tests
-docs/                  behavior specs, including delayed capture sequencing
+```bash
+./scripts/publish.sh
+# artifacts/publish/linux-x64/
 ```
+
+To exercise the Wayland/portal path from an X11 session, or the X11 path from a
+Wayland session, set `SCREENCAP_CAPTURE_BACKEND`:
+
+```bash
+SCREENCAP_CAPTURE_BACKEND=portal ./scripts/run.sh
+SCREENCAP_CAPTURE_BACKEND=x11 ./scripts/run.sh
+```
+
+### AppImage
+
+```bash
+./scripts/build-appimage.sh
+# dist/ScreenCap-1.0.0-x86_64.AppImage
+```
+
+The script publishes a self-contained linux-x86_64 build, wraps it in an
+AppImage and requires `curl` and `mksquashfs` (`squashfs-tools`). It downloads
+`appimagetool` into `.build/tools/` on first use; set
+`APPIMAGETOOL=/path/to/appimagetool` to use an existing copy.
+
+## How it works
 
 Capture flow on X11:
 
 1. The app hides itself and waits for the compositor to repaint.
-2. `X11CaptureEngine` opens an X display, clips the requested rectangle to the root,
-   calls `XGetImage`, converts the XImage to tightly packed BGRA, and destroys the image.
+2. `X11CaptureEngine` opens an X display, clips the requested rectangle to the
+   root, calls `XGetImage`, converts the XImage to tightly packed BGRA, and
+   destroys the image.
 3. The UI converts BGRA into an Avalonia `WriteableBitmap`.
 4. Save uses Avalonia's PNG encoder; Copy uses the Avalonia clipboard API.
 
 Capture flow on Wayland:
 
 1. The app hides itself and runs the countdown.
-2. `PortalCaptureBackend` calls `org.freedesktop.portal.Screenshot` (non-interactive for
-   the whole screen, interactive for region/window) and waits for the portal's
-   `Request.Response` signal.
-3. The temporary image the portal writes is decoded to BGRA and then deleted.
+2. `PortalCaptureBackend` calls `org.freedesktop.portal.Screenshot`
+   (non-interactive for the whole screen, interactive for region/window) and
+   waits for the portal's `Request.Response` signal. With the Cinnamon mode it
+   instead selects an area and captures it through `org.cinnamon.Screenshot`.
+3. The temporary image the capture service writes is decoded to BGRA and then
+   deleted.
 4. The preview, annotations, Save and Copy work exactly as on X11.
+
+```text
+src/ScreenCap.X11/     Xlib P/Invoke, XImage conversion, screen/window bounds,
+                       active-window lookup, global hotkey grab/poll
+src/ScreenCap.Portal/  xdg-desktop-portal capture and GlobalShortcuts hotkey,
+                       Cinnamon screenshot and keybinding integration, D-Bus
+                       request plumbing, portal image decoding
+src/ScreenCap.Core/    settings, hotkey parsing, selection geometry, cropping,
+                       file naming, annotation model and geometry, backend
+                       selection
+src/ScreenCap.App/     Avalonia UI, preview, annotation editor/renderer/exporter,
+                       PNG save, clipboard, countdown, region overlay, tray,
+                       single-instance guard
+packaging/             AppRun, desktop entry and icon for the AppImage
+tests/                 unit tests, X11 integration tests and opt-in portal tests
+docs/                  behavior specs including delayed capture sequencing
+```
 
 ## Tests
 
@@ -215,13 +256,15 @@ Capture flow on Wayland:
 dotnet test tests/ScreenCap.Tests/ScreenCap.Tests.csproj
 ```
 
-The X11 integration tests are skipped automatically when `DISPLAY` is not set or the
-session is Wayland (XWayland's root window cannot be read with `XGetImage`). They
-verify screen bounds, region capture, full-screen dimensions, and invalid-region errors.
-Unit tests cover pixel conversion (16/24/32 bpp, both byte orders), settings, hotkey
-parsing, selection geometry, cropping, filename collisions, annotation geometry
-(rectangles, Shift constraints, arrowheads, clamping, and size thresholds), backend
-selection, portal request handles, portal options and portal image decoding.
+The suite covers pixel conversion (16/24/32 bpp, both byte orders), settings,
+hotkey parsing and accelerator formats, selection geometry, cropping, filename
+collisions, annotation geometry (rectangles, Shift constraints, arrowheads,
+clamping and size thresholds), backend selection, portal request handles, portal
+options and portal image decoding.
+
+The X11 integration tests are skipped automatically when `DISPLAY` is unset or
+the session is Wayland, because XWayland's root window cannot be read with
+`XGetImage`.
 
 The portal integration tests take a real screenshot, so they are opt-in:
 
@@ -229,70 +272,95 @@ The portal integration tests take a real screenshot, so they are opt-in:
 SCREENCAP_PORTAL_TESTS=1 dotnet test tests/ScreenCap.Tests/ScreenCap.Tests.csproj
 ```
 
-Set `SCREENCAP_CAPTURE_BACKEND=portal` (or `x11`) to force a backend; this is useful for
-exercising the Wayland code path from an X11 session and vice versa.
+They also include a Cinnamon region-capture check that runs when the session is
+Cinnamon.
 
 ## Known limitations
 
-- **Wayland capture is portal-based.** Region and window selection, permission prompts,
-  and the exact capture UI are provided by the desktop. ScreenCap's frozen selector and
-  selection frame are X11-only.
-- **The portal backend must work.** Some distributions' backends delegate to a helper
-  program (for example `xfce4-screenshooter` or `cinnamon-screenshot`); if that is
-  missing, the portal reports a failure (and some versions crash). ScreenCap reports the
-  error but cannot capture without a working portal.
-- **Desktop-dependent portal behaviour.** Some backends ignore the `interactive` hint and
-  always return a full-screen capture; the Cinnamon screenshot interface option exists for
-  that case. Some backends save their own copy of the image (for example under
-  `~/Pictures`); ScreenCap deletes only the portal's temporary file when it lives in the
-  runtime or temp directory.
-- **Hotkeys on Wayland** need a desktop that implements `GlobalShortcuts`; older or
-  minimal desktops do not, and then only the buttons and tray menu work.
+- **Wayland capture depends on the desktop.** Region/window selection and
+  permission prompts come from the portal or Cinnamon's screenshot interface.
+  ScreenCap cannot read the Wayland framebuffer directly.
+- **Portal behaviour varies.** Some backends ignore the `interactive` hint and
+  return a full-screen capture (for example xdg-desktop-portal-xapp 1.1.3). On
+  Cinnamon, either use newer xapp or set **Wayland region/window capture** to
+  **Cinnamon screenshot interface**. Some backends save their own copy of the
+  image (for example under `~/Pictures`); ScreenCap deletes only the capture
+  service's temporary file when it lives in the runtime or temp directory.
+- **Hotkeys on Wayland** need the `GlobalShortcuts` portal or Cinnamon's
+  keybinding manager. Other desktops without either only support the buttons and
+  tray menu. Cinnamon's binding exists only while ScreenCap is running.
+- **The Cinnamon screenshot interface is Cinnamon-only.** It requires Cinnamon's
+  D-Bus screenshot service; the legacy interface alone does not provide
+  deferred window-selection features.
+- **Cinnamon's Wayland screenshot service can crash** when several screenshot
+  requests run at the same time (for example ScreenCap plus another screenshot
+  tool). The crash is in Cinnamon, not ScreenCap; avoid concurrent capture
+  requests until Cinnamon's implementation is fixed.
 - **No cursor capture.** The pointer is not composited into screenshots.
-- **Active-window capture on X11 is a screen-area capture**, not isolated off-screen
-  content. Overlapping windows are part of the captured pixels.
-- A single X screen/Xinerama root is assumed. Multiple X screens are not supported.
-- Mixed per-monitor scaling is not modelled; X11 uses a global scale.
-- The clipboard image is owned by ScreenCap while it runs. Once the app exits, an X11
-  clipboard manager may or may not preserve it.
-- Tray support depends on the desktop environment. If no system tray is available,
-  ScreenCap reports it and closing the window exits.
-- Annotations cannot be selected, moved, resized, or deleted individually; use Undo or
-  Clear and redraw. There is no redo.
+- **Active-window capture is a screen-area capture** on X11 and in Cinnamon's
+  interface, not isolated off-screen content. Overlapping windows are included.
+- A **single X screen/Xinerama root** is assumed; multiple X screens and mixed
+  per-monitor scaling are not modelled.
+- The clipboard image is owned by ScreenCap while it runs; an X11 clipboard
+  manager may or may not preserve it after exit.
+- Tray support depends on the desktop environment. If no tray is available,
+  closing the window exits.
+- Annotations cannot be selected, moved, resized or deleted individually; use
+  Undo/Clear and redraw. There is no redo.
 - Text annotations are single-line and cannot be edited after placement.
-- Annotations are flattened into the output image and are not saved as an editable
-  sidecar/project.
-- No scrolling capture, video/GIF capture, OCR, or upload.
+- Annotations are flattened into the output; there is no editable sidecar or
+  project file.
+- No scrolling capture, video/GIF capture, OCR or upload.
+- The AppImage is built for **x86_64** only.
 
 ## Troubleshooting
 
 - **“libX11.so.6 was not found”** — install `libx11-6`.
 - **“Could not open the X11 display”** — run inside an X11 session and check
   `echo $DISPLAY`; on Wayland make sure XWayland is running.
-- **“The desktop's screenshot portal is not available”** — install `xdg-desktop-portal`
-  and a backend for your desktop, and check `echo $DBUS_SESSION_BUS_ADDRESS`.
-- **Portal capture fails or the desktop's portal crashes** — update the portal backend;
-  some versions depend on a helper program (`xfce4-screenshooter`, `cinnamon-screenshot`,
-  …) that must be installed. ScreenCap shows the error and stays running.
-- **Region or window capture always returns the full screen on Wayland** — the installed
-  portal backend ignores interactive selection (for example xdg-desktop-portal-xapp
-  1.1.3). In Settings, set **Wayland region/window capture** to **Cinnamon screenshot
-  interface** if you use Cinnamon, or update the portal backend / use a desktop whose
-  portal supports interactive selection.
-- **“Cinnamon's screenshot interface is not available”** — the setting is Cinnamon-only;
-  switch **Wayland region/window capture** back to **Desktop portal**.
-- **Cinnamon crashes while taking screenshots on Wayland** — Cinnamon's experimental
-  Wayland screenshot service can crash when several screenshot requests run at the same
-  time (for example the app plus another screenshot tool). The crash is in Cinnamon, not
-  ScreenCap; avoid concurrent capture requests until Cinnamon's implementation is fixed.
-- **Hotkey unavailable on Wayland** — the desktop does not implement
-  `org.freedesktop.portal.GlobalShortcuts`; use the buttons or the tray menu.
-- **Hotkey unavailable on X11** — another application already grabs that combination.
-  Choose a different hotkey in Settings. `Ctrl+Shift+S` is a good default because many
-  desktops reserve `PrintScreen`.
-- **Save failed with read-only/permission errors** — choose a writable folder in Settings.
-  The current folder is shown in the status bar after saving.
-- **Closing does not exit** — enable/disable **Close and minimize to the tray** in
-  Settings. Use **Exit ScreenCap** from the tray menu to quit while tray mode is on.
-- **No tray icon** — your desktop panel may hide new status icons behind an overflow
-  menu, or may not support the StatusNotifier/XEmbed tray protocols.
+- **“The desktop's screenshot portal is not available”** — install
+  `xdg-desktop-portal` and a backend for your desktop, and check
+  `echo $DBUS_SESSION_BUS_ADDRESS`.
+- **Portal capture fails or the desktop's portal crashes** — update the portal
+  backend; some versions depend on a helper program (`xfce4-screenshooter`,
+  `cinnamon-screenshot`, …) that must be installed. ScreenCap shows the error
+  and stays running.
+- **Region or window capture always returns the full screen on Wayland** — the
+  installed portal backend ignores interactive selection (for example
+  xdg-desktop-portal-xapp 1.1.3). In Settings, set **Wayland region/window
+  capture** to **Cinnamon screenshot interface** if you use Cinnamon, or update
+  the portal backend / use a desktop whose portal supports interactive
+  selection.
+- **Cinnamon's screenshot app opens instead of a selector** — with the default
+  portal option on Cinnamon, the portal's interactive request opens Cinnamon's
+  own screenshot window. Set **Wayland region/window capture** to **Cinnamon
+  screenshot interface** to use its area selector directly.
+- **“Cinnamon's screenshot interface is not available”** — the setting is
+  Cinnamon-only, and Cinnamon's screenshot service must be running; switch
+  **Wayland region/window capture** back to **Desktop portal**.
+- **Cinnamon crashes while taking screenshots on Wayland** — avoid concurrent
+  capture requests until Cinnamon's implementation is fixed.
+- **Hotkey unavailable on Wayland** — the desktop implements neither the
+  `GlobalShortcuts` portal nor Cinnamon's keybinding manager; use the buttons or
+  the tray menu.
+- **Hotkey unavailable on X11** — another application already grabs that
+  combination. Choose a different hotkey in Settings. `Ctrl+Shift+S` is a good
+  default because many desktops reserve `PrintScreen`.
+- **Save failed with read-only/permission errors** — choose a writable folder in
+  Settings. The current folder is shown in the status bar after saving.
+- **Closing does not exit** — enable/disable **Close and minimize to the tray**
+  in Settings. Use **Exit ScreenCap** from the tray menu to quit while tray mode
+  is on.
+- **No tray icon** — your desktop panel may hide new status icons behind an
+  overflow menu, or may not support the StatusNotifier/XEmbed tray protocols.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+## Contributing
+
+Bug reports and pull requests are welcome. If you change capture timing or the
+delay behavior, read [docs/capture-delay-behavior.md](docs/capture-delay-behavior.md)
+first. Run `./scripts/build.sh` before opening a pull request. Maintainers can
+find the release steps in [docs/RELEASE.md](docs/RELEASE.md).

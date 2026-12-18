@@ -10,6 +10,7 @@ internal static class X11Native
     public const int LsbFirst = 0;
     public const int MsbFirst = 1;
     public const int KeyPress = 2;
+    public const int MappingNotify = 34;
     public const int GrabModeAsync = 1;
     public const int AnyPropertyType = 0;
     public const int Success = 0;
@@ -204,6 +205,9 @@ internal static class X11Native
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     public static extern byte XKeysymToKeycode(IntPtr display, IntPtr keysym);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int XRefreshKeyboardMapping(IntPtr mappingEvent);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     public static extern int XSync(IntPtr display, int discard);

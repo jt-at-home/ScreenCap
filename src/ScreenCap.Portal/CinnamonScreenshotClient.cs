@@ -6,19 +6,30 @@ namespace ScreenCap.Portal;
 /// <summary>
 /// Cinnamon's own screenshot interface. Used as an opt-in substitute for the
 /// portal's interactive region/window capture when the installed portal backend
-/// ignores the interactive option (for example xdg-desktop-portal-xapp 1.1.3).
+/// ignores the interactive option or the desktop needs the deferred
+/// select-then-countdown behavior.
 /// </summary>
+/// <remarks>
+/// Cinnamon 6.8 moved the screenshot service from
+/// <c>org.gnome.Shell.Screenshot</c> to <c>org.cinnamon.Screenshot</c> and
+/// changed the argument lists of <c>ScreenshotArea</c> and
+/// <c>ScreenshotWindow</c>. Both interfaces are supported here so the setting
+/// keeps working on older Cinnamon Wayland sessions too.
+/// </remarks>
 internal sealed class CinnamonScreenshotClient : IDisposable
 {
-    private const string ServiceName = "org.gnome.Shell.Screenshot";
-    private const string ObjectPath = "/org/gnome/Shell/Screenshot";
-    private const string InterfaceName = "org.gnome.Shell.Screenshot";
+    private const string CinnamonServiceName = "org.cinnamon.Screenshot";
+    private const string CinnamonObjectPath = "/org/cinnamon/Screenshot";
+    private const string CinnamonInterfaceName = "org.cinnamon.Screenshot";
+    private const string LegacyServiceName = "org.gnome.Shell.Screenshot";
+    private const string LegacyObjectPath = "/org/gnome/Shell/Screenshot";
+    private const string LegacyInterfaceName = "org.gnome.Shell.Screenshot";
     private const string BusServiceName = "org.freedesktop.DBus";
     private const string BusObjectPath = "/org/freedesktop/DBus";
     private const string BusInterfaceName = "org.freedesktop.DBus";
-    private const string CinnamonServiceName = "org.Cinnamon";
-    private const string CinnamonObjectPath = "/org/Cinnamon";
-    private const string CinnamonInterfaceName = "org.Cinnamon";
+    private const string CinnamonEvalServiceName = "org.Cinnamon";
+    private const string CinnamonEvalObjectPath = "/org/Cinnamon";
+    private const string CinnamonEvalInterfaceName = "org.Cinnamon";
 
     private const string FocusedWindowRectScript =
         "var w = global.display.focus_window; " +
@@ -28,11 +39,13 @@ internal sealed class CinnamonScreenshotClient : IDisposable
     private delegate void ShellArgumentsWriter(ref MessageWriter writer);
 
     private readonly DBusConnection _connection;
+    private readonly ScreenshotEndpoint _endpoint;
     private bool _disposed;
 
-    private CinnamonScreenshotClient(DBusConnection connection)
+    private CinnamonScreenshotClient(DBusConnection connection, ScreenshotEndpoint endpoint)
     {
         _connection = connection;
+        _endpoint = endpoint;
     }
 
     public static bool IsCinnamonSession
@@ -46,6 +59,12 @@ internal sealed class CinnamonScreenshotClient : IDisposable
                        .Any(value => value.Contains("cinnamon", StringComparison.OrdinalIgnoreCase));
         }
     }
+
+    /// <summary>
+    /// True when the selected interface uses the Cinnamon 6.8 argument lists
+    /// rather than the legacy GNOME Shell compatible ones.
+    /// </summary>
+    public bool IsModernInterface => _endpoint.Dialect == ScreenshotDialect.Cinnamon;
 
     public static async Task<CinnamonScreenshotClient> CreateAsync(CancellationToken cancellationToken = default)
     {
@@ -61,15 +80,15 @@ internal sealed class CinnamonScreenshotClient : IDisposable
         try
         {
             await connection.ConnectAsync().ConfigureAwait(false);
-            var client = new CinnamonScreenshotClient(connection);
-            if (!await client.IsAvailableAsync(cancellationToken).ConfigureAwait(false))
+            var endpoint = await DetectEndpointAsync(connection, cancellationToken).ConfigureAwait(false);
+            if (endpoint is null)
             {
                 throw new PortalException(
                     PortalErrorCode.Unavailable,
-                    "Cinnamon's screenshot interface (org.gnome.Shell.Screenshot) is not available in this session.");
+                    "Cinnamon's screenshot interface (org.cinnamon.Screenshot) is not available in this session.");
             }
 
-            return client;
+            return new CinnamonScreenshotClient(connection, endpoint.Value);
         }
         catch
         {
@@ -82,17 +101,8 @@ internal sealed class CinnamonScreenshotClient : IDisposable
     {
         try
         {
-            var owner = await CallAsync(
-                destination: BusServiceName,
-                path: BusObjectPath,
-                interfaceName: BusInterfaceName,
-                member: "GetNameOwner",
-                signature: "s",
-                writeArguments: (ref MessageWriter writer) => writer.WriteString(ServiceName),
-                reader: static (Message message, object? _) => message.GetBodyReader().ReadString(),
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            return !string.IsNullOrWhiteSpace(owner);
+            return await IsServiceOwnedAsync(_connection, _endpoint.ServiceName, cancellationToken)
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -110,9 +120,9 @@ internal sealed class CinnamonScreenshotClient : IDisposable
         try
         {
             selection = await CallAsync(
-                destination: ServiceName,
-                path: ObjectPath,
-                interfaceName: InterfaceName,
+                destination: _endpoint.ServiceName,
+                path: _endpoint.ObjectPath,
+                interfaceName: _endpoint.InterfaceName,
                 member: "SelectArea",
                 signature: string.Empty,
                 writeArguments: null,
@@ -137,6 +147,41 @@ internal sealed class CinnamonScreenshotClient : IDisposable
     }
 
     /// <summary>
+    /// Shows Cinnamon's window picker and returns the chosen window id, or
+    /// null when the user cancels. Only the modern Cinnamon interface supports
+    /// this call.
+    /// </summary>
+    public async Task<ulong?> SelectWindowAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsModernInterface)
+        {
+            throw new PortalException(
+                PortalErrorCode.Unavailable,
+                "Window selection is not provided by this Cinnamon version.");
+        }
+
+        ulong windowId;
+        try
+        {
+            windowId = await CallAsync(
+                destination: _endpoint.ServiceName,
+                path: _endpoint.ObjectPath,
+                interfaceName: _endpoint.InterfaceName,
+                member: "SelectWindow",
+                signature: string.Empty,
+                writeArguments: null,
+                reader: static (Message message, object? _) => message.GetBodyReader().ReadUInt64(),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (PortalException ex) when (ex.Code == PortalErrorCode.Cancelled)
+        {
+            return null;
+        }
+
+        return windowId == 0 ? null : windowId;
+    }
+
+    /// <summary>
     /// Captures a screen rectangle using Cinnamon's screenshot interface. The
     /// caller can run the countdown first, so the area is captured live at the
     /// end of the delay.
@@ -150,11 +195,11 @@ internal sealed class CinnamonScreenshotClient : IDisposable
         try
         {
             var result = await CallAsync(
-                destination: ServiceName,
-                path: ObjectPath,
-                interfaceName: InterfaceName,
+                destination: _endpoint.ServiceName,
+                path: _endpoint.ObjectPath,
+                interfaceName: _endpoint.InterfaceName,
                 member: "ScreenshotArea",
-                signature: "iiiibs",
+                signature: IsModernInterface ? "iiiibsb" : "iiiibs",
                 writeArguments: (ref MessageWriter writer) =>
                 {
                     writer.WriteInt32(area.X);
@@ -163,6 +208,10 @@ internal sealed class CinnamonScreenshotClient : IDisposable
                     writer.WriteInt32(area.Height);
                     writer.WriteBool(false);
                     writer.WriteString(path);
+                    if (IsModernInterface)
+                    {
+                        writer.WriteBool(false);
+                    }
                 },
                 reader: ReadFileResult,
                 cancellationToken: timeout.Token).ConfigureAwait(false);
@@ -207,9 +256,9 @@ internal sealed class CinnamonScreenshotClient : IDisposable
         try
         {
             var result = await CallAsync(
-                destination: CinnamonServiceName,
-                path: CinnamonObjectPath,
-                interfaceName: CinnamonInterfaceName,
+                destination: CinnamonEvalServiceName,
+                path: CinnamonEvalObjectPath,
+                interfaceName: CinnamonEvalInterfaceName,
                 member: "Eval",
                 signature: "s",
                 writeArguments: (ref MessageWriter writer) =>
@@ -273,17 +322,75 @@ internal sealed class CinnamonScreenshotClient : IDisposable
         try
         {
             var result = await CallAsync(
-                destination: ServiceName,
-                path: ObjectPath,
-                interfaceName: InterfaceName,
+                destination: _endpoint.ServiceName,
+                path: _endpoint.ObjectPath,
+                interfaceName: _endpoint.InterfaceName,
                 member: "ScreenshotWindow",
-                signature: "bbbs",
+                signature: IsModernInterface ? "bbsb" : "bbbs",
                 writeArguments: (ref MessageWriter writer) =>
                 {
                     writer.WriteBool(false);
                     writer.WriteBool(false);
+                    if (IsModernInterface)
+                    {
+                        writer.WriteString(path);
+                        writer.WriteBool(false);
+                    }
+                    else
+                    {
+                        writer.WriteBool(false);
+                        writer.WriteString(path);
+                    }
+                },
+                reader: ReadFileResult,
+                cancellationToken: timeout.Token).ConfigureAwait(false);
+
+            return ReadCapturedFile(result, path);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new PortalException(
+                PortalErrorCode.Failed,
+                "Cinnamon did not return the screenshot in time.");
+        }
+        finally
+        {
+            TryDelete(path);
+        }
+    }
+
+    /// <summary>
+    /// Captures a specific window by id. Used when the window was chosen in
+    /// Cinnamon's picker instead of following focus.
+    /// </summary>
+    public async Task<CaptureFrame?> CaptureWindowAsync(
+        ulong windowId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsModernInterface)
+        {
+            throw new PortalException(
+                PortalErrorCode.Unavailable,
+                "Window selection is not provided by this Cinnamon version.");
+        }
+
+        var path = CreateTemporaryPath();
+        using var timeout = CreateCaptureTimeout(cancellationToken);
+        try
+        {
+            var result = await CallAsync(
+                destination: _endpoint.ServiceName,
+                path: _endpoint.ObjectPath,
+                interfaceName: _endpoint.InterfaceName,
+                member: "ScreenshotWindowById",
+                signature: "tbbsb",
+                writeArguments: (ref MessageWriter writer) =>
+                {
+                    writer.WriteUInt64(windowId);
+                    writer.WriteBool(false);
                     writer.WriteBool(false);
                     writer.WriteString(path);
+                    writer.WriteBool(false);
                 },
                 reader: ReadFileResult,
                 cancellationToken: timeout.Token).ConfigureAwait(false);
@@ -429,6 +536,71 @@ internal sealed class CinnamonScreenshotClient : IDisposable
         }
     }
 
+    private static async Task<ScreenshotEndpoint?> DetectEndpointAsync(
+        DBusConnection connection,
+        CancellationToken cancellationToken)
+    {
+        if (await IsServiceOwnedAsync(connection, CinnamonServiceName, cancellationToken).ConfigureAwait(false))
+        {
+            return new ScreenshotEndpoint(
+                CinnamonServiceName,
+                CinnamonObjectPath,
+                CinnamonInterfaceName,
+                ScreenshotDialect.Cinnamon);
+        }
+
+        if (await IsServiceOwnedAsync(connection, LegacyServiceName, cancellationToken).ConfigureAwait(false))
+        {
+            return new ScreenshotEndpoint(
+                LegacyServiceName,
+                LegacyObjectPath,
+                LegacyInterfaceName,
+                ScreenshotDialect.Legacy);
+        }
+
+        return null;
+    }
+
+    private static async Task<bool> IsServiceOwnedAsync(
+        DBusConnection connection,
+        string serviceName,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            MessageBuffer message;
+            using (var writer = connection.GetMessageWriter())
+            {
+                writer.WriteMethodCallHeader(
+                    destination: BusServiceName,
+                    path: BusObjectPath,
+                    @interface: BusInterfaceName,
+                    member: "GetNameOwner",
+                    signature: "s");
+                writer.WriteString(serviceName);
+                message = writer.CreateMessage();
+            }
+
+            var owner = await connection
+                .CallMethodAsync(
+                    message,
+                    static (Message reply, object? _) => reply.GetBodyReader().ReadString(),
+                    null)
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            return !string.IsNullOrWhiteSpace(owner);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private static bool IsUnavailableError(string errorName) =>
         errorName is
             "org.freedesktop.DBus.Error.ServiceUnknown" or
@@ -478,4 +650,16 @@ internal sealed class CinnamonScreenshotClient : IDisposable
         _disposed = true;
         _connection.Dispose();
     }
+
+    private enum ScreenshotDialect
+    {
+        Cinnamon,
+        Legacy
+    }
+
+    private readonly record struct ScreenshotEndpoint(
+        string ServiceName,
+        string ObjectPath,
+        string InterfaceName,
+        ScreenshotDialect Dialect);
 }

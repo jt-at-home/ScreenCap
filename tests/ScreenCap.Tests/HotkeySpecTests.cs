@@ -65,4 +65,14 @@ public sealed class HotkeySpecTests
     {
         Assert.Equal(expected, HotkeySpec.Parse(input).ToXdgTrigger());
     }
+
+    [Theory]
+    [InlineData("Ctrl+Shift+S", "<Primary><Shift>s")]
+    [InlineData("Super+Print", "<Super>Print")]
+    [InlineData("Alt+F5", "<Alt>F5")]
+    [InlineData("Ctrl+Alt+Shift+Super+PageUp", "<Primary><Alt><Shift><Super>Prior")]
+    public void Formats_the_cinnamon_accelerator(string input, string expected)
+    {
+        Assert.Equal(expected, HotkeySpec.Parse(input).ToCinnamonAccelerator());
+    }
 }

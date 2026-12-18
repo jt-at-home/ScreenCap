@@ -34,7 +34,7 @@ public sealed class TrayService : IDisposable
 
         try
         {
-            using var stream = AssetLoader.Open(new Uri("avares://ScreenCap/Assets/screencap.png"));
+            using var stream = AssetLoader.Open(new Uri("avares://ScreenCap/Assets/trayicon.png"));
             var icon = new WindowIcon(stream);
             var trayIcon = new TrayIcon
             {

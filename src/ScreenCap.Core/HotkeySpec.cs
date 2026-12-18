@@ -160,6 +160,24 @@ public sealed record HotkeySpec(HotkeyModifiers Modifiers, string Key, string Ke
         return builder.ToString();
     }
 
+    /// <summary>
+    /// The hotkey in the accelerator syntax used by Cinnamon/Muffin keybindings,
+    /// for example "&lt;Primary&gt;&lt;Shift&gt;s" or "&lt;Super&gt;Print".
+    /// Only the modifiers are spelled out; the key is the X11 keysym name.
+    /// </summary>
+    public string ToCinnamonAccelerator()
+    {
+        var builder = new StringBuilder();
+
+        if ((Modifiers & HotkeyModifiers.Control) != 0) builder.Append("<Primary>");
+        if ((Modifiers & HotkeyModifiers.Alt) != 0) builder.Append("<Alt>");
+        if ((Modifiers & HotkeyModifiers.Shift) != 0) builder.Append("<Shift>");
+        if ((Modifiers & HotkeyModifiers.Super) != 0) builder.Append("<Super>");
+
+        builder.Append(KeysymName);
+        return builder.ToString();
+    }
+
     public override string ToString()
     {
         var builder = new StringBuilder();

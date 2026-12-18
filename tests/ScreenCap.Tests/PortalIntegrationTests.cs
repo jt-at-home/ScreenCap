@@ -1,3 +1,4 @@
+using ScreenCap.Core;
 using ScreenCap.Portal;
 
 namespace ScreenCap.Tests;
@@ -37,5 +38,25 @@ public sealed class PortalIntegrationTests
         Assert.Equal(frame.Width * 4, frame.Stride);
         Assert.Equal(frame.Width * frame.Height * 4, frame.BgraPixels.Length);
         Assert.Contains(frame.BgraPixels, value => value != 0);
+    }
+
+    [Fact]
+    public async Task Captures_a_region_through_the_cinnamon_interface_on_cinnamon()
+    {
+        if (!IsEnabled) return;
+
+        var desktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP");
+        if (desktop is null ||
+            !desktop.Contains("cinnamon", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        using var backend = await PortalCaptureBackend.CreateAsync(WaylandCaptureMode.Cinnamon);
+        var frame = await backend.CaptureSelectedRegionAsync(new ScreenRect(0, 0, 64, 64));
+
+        Assert.Equal(64, frame.Width);
+        Assert.Equal(64, frame.Height);
+        Assert.Equal(frame.Width * frame.Height * 4, frame.BgraPixels.Length);
     }
 }

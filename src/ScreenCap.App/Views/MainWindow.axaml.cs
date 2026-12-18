@@ -66,6 +66,8 @@ public partial class MainWindow : Window
 
     private async void OnOpened(object? sender, EventArgs e)
     {
+        SingleInstanceGuard.Current?.SetActivationHandler(RestoreWindow);
+
         if (_initializing)
         {
             return;
@@ -110,9 +112,25 @@ public partial class MainWindow : Window
                 _hotkeyService = _desktop is not null
                     ? new PortalHotkeyService()
                     : new X11HotkeyService();
-                _hotkeyService.Pressed += () => Dispatcher.UIThread.Post(OnHotkeyPressed);
+                AttachHotkeyService(_hotkeyService);
 
                 var hotkey = await _hotkeyService.RegisterAsync(_settings.Hotkey);
+
+                // Cinnamon Wayland does not implement the GlobalShortcuts
+                // portal. Fall back to Cinnamon's own keybinding manager, which
+                // is driven through org.Cinnamon.Eval.
+                if (_desktop is not null &&
+                    !hotkey.Success &&
+                    hotkey.Unsupported &&
+                    CinnamonHotkeyService.IsCinnamonSession)
+                {
+                    DetachHotkeyService(_hotkeyService);
+                    _hotkeyService.Dispose();
+                    _hotkeyService = new CinnamonHotkeyService();
+                    AttachHotkeyService(_hotkeyService);
+                    hotkey = await _hotkeyService.RegisterAsync(_settings.Hotkey);
+                }
+
                 _hotkeyUnsupported = hotkey.Unsupported;
                 if (hotkey.Success)
                 {
@@ -170,6 +188,14 @@ public partial class MainWindow : Window
             ShowFatal("Screen capture could not start: " + ex.Message);
         }
     }
+
+    private void AttachHotkeyService(IHotkeyService service) =>
+        service.Pressed += OnHotkeyServicePressed;
+
+    private void DetachHotkeyService(IHotkeyService service) =>
+        service.Pressed -= OnHotkeyServicePressed;
+
+    private void OnHotkeyServicePressed() => Dispatcher.UIThread.Post(OnHotkeyPressed);
 
     private void ApplyTraySetting()
     {

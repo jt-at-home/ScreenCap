@@ -22,6 +22,7 @@ public partial class SettingsWindow : Window
         MinimizeToTrayCheck.IsChecked = _working.MinimizeToTray;
         WaylandCaptureCombo.SelectedIndex =
             _working.WaylandCapture == WaylandCaptureMode.Cinnamon ? 1 : 0;
+        VersionText.Text = $"ScreenCap {AppVersion.Display}";
     }
 
     private async void OnBrowseClick(object? sender, RoutedEventArgs e)

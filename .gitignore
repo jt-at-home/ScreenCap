@@ -1,6 +1,8 @@
 bin/
 obj/
 artifacts/
+.build/
+dist/
 TestResults/
 .vs/
 .idea/
